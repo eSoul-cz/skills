@@ -551,11 +551,13 @@ export function addonRecordProblems(addons) {
  * entries by the record, so an unrecorded addon would never be updated).
  */
 export function checkAddons(root, files, findings) {
+    // `readJson` returns null for a missing file and for a file holding JSON `null`; only the first is valid.
+    const present = exists(root, TEMPLATE_RECORD);
     const record = readJson(root, TEMPLATE_RECORD, findings, 'addons-record');
     if (record === undefined) return;
     const recorded = new Set();
-    if (record !== null) {
-        if (typeof record !== 'object' || Array.isArray(record)) {
+    if (present) {
+        if (record === null || typeof record !== 'object' || Array.isArray(record)) {
             findings.error('addons-record', 'The record must be a JSON object with `variant`, `commit`, `declined` and `addons`.', TEMPLATE_RECORD);
             return;
         }
@@ -612,10 +614,11 @@ function isEsoulUrl(url) {
 
 /**
  * Every source of `esoul-guidelines.json` has its committed copy `.esoul/guidelines/<source>/`
- * (with the `source.json` that `sync` copies), and a source outside eSoul-cz is named in an ADR
- * of `docs/adr/` (ADR-0006: choosing a third-party source is a decision a reviewer must see).
+ * (with the `source.json` that `sync` copies), tracked by Git (`files`: the tracked files; an
+ * untracked or ignored copy is missing in a clean checkout), and a source outside eSoul-cz is named
+ * in an ADR of `docs/adr/` (ADR-0006: choosing a third-party source is a decision a reviewer must see).
  */
-export function checkGuidelineSources(root, findings) {
+export function checkGuidelineSources(root, files, findings) {
     const config = readJson(root, 'esoul-guidelines.json', findings, 'guidelines-config');
     const sources = config?.sources;
     if (sources === undefined) return;
@@ -633,10 +636,13 @@ export function checkGuidelineSources(root, findings) {
 
     for (const [name, source] of Object.entries(sources)) {
         const copy = `.esoul/guidelines/${name}`;
-        if (!exists(root, copy) || !statSync(path.join(root, copy)).isDirectory()) {
-            findings.error('guideline-source-copy', `Guideline source \`${name}\` is configured but its committed copy \`${copy}/\` is missing; run \`esoul-guidelines sync\` and commit it.`, 'esoul-guidelines.json');
-        } else if (!exists(root, `${copy}/source.json`)) {
-            findings.error('guideline-source-copy', `The copy \`${copy}/\` of guideline source \`${name}\` has no \`source.json\`; run \`esoul-guidelines sync --force\` (the copy is never edited by hand).`, copy);
+        const onDisk = exists(root, copy) && statSync(path.join(root, copy)).isDirectory();
+        if (!files.some((file) => file.startsWith(`${copy}/`))) {
+            const state = onDisk ? 'exists but Git tracks nothing in it (untracked or ignored), so a clean checkout lacks it' : 'is missing';
+            findings.error('guideline-source-copy', `Guideline source \`${name}\` is configured but its committed copy \`${copy}/\` ${state}; run \`esoul-guidelines sync\` and commit it.`, 'esoul-guidelines.json');
+        } else if (!files.includes(`${copy}/source.json`)) {
+            const state = exists(root, `${copy}/source.json`) ? 'has a `source.json` that Git does not track (untracked or ignored)' : 'has no `source.json`';
+            findings.error('guideline-source-copy', `The copy \`${copy}/\` of guideline source \`${name}\` ${state}; run \`esoul-guidelines sync --force\` and commit it (the copy is never edited by hand).`, copy);
         }
         const url = typeof source?.url === 'string' ? source.url : null;
         if (url === null) {
@@ -1035,7 +1041,7 @@ export function runConformance(root, { tier: tierFlag = null, github = null, gh 
     checkPlaceholders(absolute, files, findings);
     checkTemplateLeftovers(absolute, files, findings);
     checkAddons(absolute, files, findings);
-    checkGuidelineSources(absolute, findings);
+    checkGuidelineSources(absolute, files, findings);
     checkLinks(absolute, files, findings);
     checkAdrs(absolute, findings);
     const { rel: sliceFile, slices } = tier === 'full' ? checkSlices(absolute, findings) : { rel: null, slices: [] };

@@ -640,6 +640,15 @@ test('a malformed `addons` record is an error, one finding per problem', () => {
     assert.match(invalid[0].message, /Not valid JSON/);
 });
 
+test('a record holding JSON `null` is an error, a missing record is not', () => {
+    const nullRecord = find(runConformance(project(fullFiles({ '.esoul/template.json': 'null\n' }))), 'addons-record');
+    assert.equal(nullRecord.length, 1);
+    assert.equal(nullRecord[0].severity, 'error');
+    assert.match(nullRecord[0].message, /must be a JSON object/);
+
+    assert.equal(find(runConformance(project(fullFiles())), 'addons-record').length, 0);
+});
+
 test('an `@esoul-addon` marker of an addon missing from the record is an error naming its files', () => {
     const root = project(fullFiles({
         '.esoul/template.json': record({ addons: [{ name: 'pulse' }] }),
@@ -682,6 +691,21 @@ test('a configured guideline source needs its committed copy with source.json', 
     assert.deepEqual(codes(complete, 'warning'), []);
 
     assert.equal(find(runConformance(project(fullFiles())), 'guideline-source-copy').length, 0);
+});
+
+test('a guideline source copy that Git does not track counts as missing', () => {
+    const sources = { acme: { url: 'git@github.com:eSoul-cz/acme-guidelines.git', ref: 'main' } };
+    const copy = { '.esoul/guidelines/acme/source.json': '{"name": "acme"}\n' };
+
+    const untracked = find(runConformance(project(sourcesFiles(sources), { untracked: copy })), 'guideline-source-copy');
+    assert.equal(untracked.length, 1);
+    assert.match(untracked[0].message, /`\.esoul\/guidelines\/acme\/` exists but Git tracks nothing in it/);
+
+    const ignored = find(runConformance(project(sourcesFiles(sources, { '.gitignore': '.esoul/guidelines/\n' }), { untracked: copy })), 'guideline-source-copy');
+    assert.match(ignored[0].message, /Git tracks nothing/);
+
+    const noSourceJson = find(runConformance(project(sourcesFiles(sources, { '.esoul/guidelines/acme/package/sso/auth.md': '# Auth\n' }), { untracked: copy })), 'guideline-source-copy');
+    assert.match(noSourceJson[0].message, /`source\.json` that Git does not track/);
 });
 
 test('a source outside eSoul-cz without an ADR that names it is a warning; an ADR clears it', () => {

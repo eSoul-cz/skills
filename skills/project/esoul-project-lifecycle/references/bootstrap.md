@@ -20,14 +20,14 @@ documents.
    closest to the stack: `composer create-project esoul-cz/template-<variant>:dev-main <dir>`
    (the variants are published as `dev-main` only, so Composer needs the version; Laravel
    variants also: `laravel new <dir> --using=esoul-cz/template-<variant>`), then `git init`.
-   Adopt the template ([checklist below](#adopt-the-template)), then commit it alone, in the
-   developer's commit standard (for example `:tada: [infra] Scaffold the project` in the
+   Adopt the template (items 1, 2 and 4 of the [checklist below](#adopt-the-template)), then commit it alone,
+   in the developer's commit standard (for example `:tada: [infra] Scaffold the project` in the
    recommended Gitmoji format). Then take each addon of step 1 the way an existing project does
    (`esoul-project-update` › `references/addon.md`), from an app-templates checkout:
    `bin/templates addon:apply <addon> <dir> --no-install` (the template ships no lock yet, so
    nothing is installed here), one commit each, for example `:sparkles: [addon] Add the pulse
-   addon`. The printed `steps` go into the bootstrap PR's Deploy notes, and the locks of the
-   adoption checklist (item 3) are made after the addons. Other stacks: the skeleton per the
+   addon`. The printed `steps` go into the bootstrap PR's Deploy notes. After the addons finish the
+   checklist: item 3 (the locks, which hold the addons' packages) and item 5 (the check). Other stacks: the skeleton per the
    stack profile
    (`references/stacks/`). A site with a CMS (`astro-cms`) is three repositories, each created
    from its own template (`template-laravel-cms`, `template-astro-cms-frontend`, and the thin
@@ -57,7 +57,8 @@ documents.
    full ones, with no rewriting of links in the rendered files. When the client has a private
    guideline source (rules shared by several of its projects), add it here:
    `esoul-guidelines source:add <url>`, choose its layers, `sync`, commit `esoul-guidelines.json`,
-   `esoul-guidelines.lock` and `.esoul/guidelines/`, and record it in `CONTEXT.md` › Sources of
+   `esoul-guidelines.lock`, `.esoul/guidelines/`, the rendered `docs/project_guidelines/` and the
+   managed block of `AGENTS.md`, and record it in `CONTEXT.md` › Sources of
    truth (name, URL, what it holds; a third-party source needs an ADR first). A source that
    an addon of step 2 already added is not added twice. Then append the project part
    (`assets/templates/root/AGENTS.md`) **below** the managed block of `AGENTS.md`.
@@ -125,8 +126,9 @@ approval and an ADR, never a silent local rule (skill `esoul-guidelines` › Pro
 
 ## Adopt the template
 
-A project created from a template still carries the template's placeholders and names. Before the
-scaffold commit (step 2) go through the list; `conformance.mjs` reports every `replace-with-`
+A project created from a template still carries the template's placeholders and names. Items 1, 2
+and 4 of this list come before the scaffold commit (step 2), item 3 after the addons of that step,
+item 5 last; `conformance.mjs` reports every `replace-with-`
 leftover as `template-leftover`.
 
 1. **`Jenkinsfile`:** replace every `replace-with-…` value: `image` (the release image name,
