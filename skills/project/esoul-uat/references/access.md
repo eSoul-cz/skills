@@ -57,7 +57,9 @@ has mode 600, and contains every key the selected chapters need, without printin
 
 UAT accounts are test accounts created for UAT, never real users or production accounts.
 Seed accounts whose passwords are already public in the repository (for example a
-development seeder) may stay in the secrets file too; it keeps one mechanism.
+development seeder) may stay in the secrets file too; it keeps one mechanism. On a demo instance
+that holds only invented data, demo accounts get their passwords from the stack's secrets
+(`security-and-data.md` › Sessions and accounts); the UAT secrets file names the same keys.
 
 Who reads the passwords:
 

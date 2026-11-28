@@ -92,6 +92,10 @@ a stack or package without detection (`esoul-guidelines list` shows the layers).
 `general`, `profile/*`, `framework/*`, `package/*`. Light projects use the same layers as full
 ones.
 
+A Laravel project also takes its database engine layer, `package/mariadb` or `package/postgres`
+(guidelines 0.8.0). `init` adds it from `DB_CONNECTION` in `.env.example` (`mariadb`/`mysql`,
+`pgsql`); when that says `sqlite` for local development, add the production engine's layer by hand.
+
 eSoul builds new frontends in Vue; the React layer is for a project that already uses React,
 not a choice for a new one. Such a Laravel + Inertia project takes `package/laravel-inertia-react` after
 `package/laravel-inertia`, not `package/inertia-vue`. `init` from guidelines 0.6.0 adds it when

@@ -890,3 +890,7 @@ Layers 1–2 installed per project (every developer gets them); others are globa
 ### Vue for new projects (owner, 2026-11-26)
 
 - After guidelines 0.6.0 added `package/laravel-inertia-react` for VONO IIS, the owner decided: React is not eSoul's primary framework. Guidelines for it are fine, but the templates and the setup skills do not recommend it; a new project uses Vue, otherwise projects multiply frontend stacks. The Laravel stack profile drops "Vue vs React" from the open bootstrap questions and names React only for a project that already uses it; `esoul-guidelines` says the same of the React layer. The guidelines themselves are unchanged (the owner keeps the React layer as a guideline for existing React projects).
+
+### Guidelines 0.8.0 pointers (owner, 2026-11-28)
+
+- Guidelines 0.8.0 moved the database-engine rules into `package/mariadb` and `package/postgres` and allowed demo accounts on an instance with only invented data. Four skills restated or lacked them: `esoul-review` (it listed the MariaDB traps itself; now it points at the engine layer), `esoul-project-lifecycle` Laravel stack profile and `esoul-guidelines` (they now name the engine layer and its detection), `esoul-uat` access (demo accounts). Pointers only; the rules stay in the guidelines. Unreleased, owner's instruction.

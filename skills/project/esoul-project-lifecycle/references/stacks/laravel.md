@@ -4,7 +4,7 @@ Laravel application with a CQRS core. The rules live in the guideline layer `fra
 (`architecture.md`, `cqrs.md`, `requests-and-validation.md`, `frontend.md`, `tools.md`,
 `testing.md`, `deployment.md`) plus the package layers the project selects (`package/laravel-inertia`,
 `package/inertia-vue` or, in an existing React project, `package/laravel-inertia-react`, `package/filament`,
-`package/mutation-testing`, `package/test-evidence`),
+`package/mutation-testing`, `package/test-evidence`, and the engine layer `package/mariadb` or `package/postgres`),
 rendered into the project's `docs/project_guidelines/`. This profile holds only what bootstrap,
 handover and the pitfalls add. Shops built on Lunar use [lunar.md](lunar.md).
 
@@ -30,7 +30,8 @@ On top of the root files and the docs tree ([bootstrap.md](../bootstrap.md)):
    the skeleton, the composer and pnpm scripts, Docker, the `Jenkinsfile` on the shared libraries
    and the schema identifier test; do not rebuild them by hand. Versions are the `Versions` table
    of `tools.md`, the one place to change them.
-2. `esoul-guidelines init` detects `laravel/framework` and the packages above; confirm the layers
+2. `esoul-guidelines init` detects `laravel/framework` and the packages above, and the engine layer
+   from `DB_CONNECTION` in `.env.example` (every Laravel variant ships `package/mariadb`); confirm the layers
    and add `package/mutation-testing` or `package/test-evidence` when the project uses them
    (skill `esoul-guidelines`). The `post-update-cmd` entry runs `esoul-guidelines sync`
    after `boost:update`.
@@ -76,7 +77,8 @@ Gate B4 is green only when all of these hold on `main`:
       (`tests/Unit/Architecture/LayerDependencyTest.php`), plus a detection test proving each
       rule fires; both are the named exceptions `testing.md` lists.
 - [ ] The schema identifier test (`tests/Feature/Architecture/DatabaseIdentifierLengthTest.php`)
-      is present with its detection test. New projects have it from the template; for an existing
+      is present with its detection test; it checks the limit of the engine layer (64 on MariaDB/MySQL,
+      63 on PostgreSQL). New projects have it from the template; for an existing
       project copy it from `template-laravel-inertia` during a retrofit or audit.
 - [ ] Frontend structure checks (`frontend:structure`, `frontend:inertia-page-paths`) with tests,
       where the project has an Inertia frontend.
