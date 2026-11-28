@@ -15,6 +15,10 @@ failures.
 `docs/project_guidelines/index.md`, and `esoul-guidelines check` exits 0. The command is
 read-only: exit 1 means drift (a managed block was edited) or outdated content. Obtain the command
 with the skill `esoul-guidelines`; report a missing installer as an Error, never install it from an audit.
+Guideline sources (`sources` in `esoul-guidelines.json`) are part of the same check: `check` runs
+offline from the committed copy `.esoul/guidelines/<source>/` and fails on a copy edited by hand,
+a missing layer or a source absent from the lock. Whether a source is behind its repository is not
+an audit failure; `esoul-project-update` › `references/setup.md` §3 moves it.
 
 **Conformance.**
 
@@ -24,7 +28,7 @@ node <skill>/scripts/conformance.mjs <repo-root> [--tier full|light] [--github o
 
 It checks required files per tier (including the guideline config, lock and index),
 `CONTEXT.md` sections (Project profile, Tracker, Tasking convention, Commit convention),
-leftover `{{…}}` placeholders and `replace-with-…` template values (`template-leftover`), ADR index ↔ frontmatter consistency and duplicate numbers, slice IDs
+leftover `{{…}}` placeholders and `replace-with-…` template values (`template-leftover`), the `addons` record of `.esoul/template.json` (`addons-record`: the shape of ADR-0005, `{name}` or `{name, source, commit}`), every `@esoul-addon <name>` marker of a tracked text file naming a recorded addon (`addon-marker`, error), the committed copy `.esoul/guidelines/<source>/` of each configured guideline source (`guideline-source-copy`, error), a source outside `eSoul-cz` that no ADR in `docs/adr/` names (`guideline-source-adr`, warning), ADR index ↔ frontmatter consistency and duplicate numbers, slice IDs
 and their issues, issue titles with category prefixes, AI-readiness inputs (`ai-readiness-doc`,
 `ai-readiness-slices` for website, website-admin and eshop), work items without a category label,
 UAT or Freelo link, `question` issues without the sections of `question.yml` (they are register

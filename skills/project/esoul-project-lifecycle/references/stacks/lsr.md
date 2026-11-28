@@ -34,6 +34,10 @@ On top of the root files and the docs tree ([bootstrap.md](../bootstrap.md)):
 5. The business time zone goes into `CONTEXT.md`; the application clock stays UTC (`tools.md` and
    `architecture.md` of the layer).
 
+## Addons
+
+None: no addon declares `lsr-inertia`. The list is `addons/` of app-templates (README › Addons).
+
 ## Development handover checklist
 
 - [ ] Jenkins green on the scaffold with the checks of `tools.md` plus `esoul-guidelines check`,

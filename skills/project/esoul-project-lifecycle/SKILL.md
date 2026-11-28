@@ -55,7 +55,7 @@ Pick one mode, say which in one line, and read only the references it names.
 Not modes of this skill: the go-live of a public website and its case-study snapshots
 (`esoul-website-launch`), the non-functional checks of a website at any time (Lighthouse, axe,
 link prefetch, security headers, AI readiness: `esoul-quality-gates`), the guidelines installer
-(`esoul-guidelines`) and the update of a template-born project (`esoul-project-update`).
+(`esoul-guidelines`) and the update of a template-born project or taking a template addon (`esoul-project-update`).
 
 ## 3. Phases and gates
 
@@ -139,7 +139,7 @@ This skill holds no company rule of its own beyond its process: the process tier
 | Guidelines installer and `check` | `esoul-guidelines` (core) |
 | Commits | `gitmoji-commit` (helpers layer) |
 | PR review loop | `esoul-review` (dev) |
-| Template update of a project | `esoul-project-update`: carries a template-born project from the commit in `.esoul/template.json` to the latest template, and adopts one that has no record |
+| Template update of a project | `esoul-project-update`: carries a template-born project from the commit in `.esoul/template.json` to the latest template, adopts one that has no record, and adds a template addon to it |
 | Website go-live, case study | `esoul-website-launch` |
 | Website quality checks | `esoul-quality-gates` |
 | Data tasks and source-data placement | `esoul-data` |

@@ -12,7 +12,9 @@ documents.
    production URLs (or `TBD`), original site URL (or `—`), the template variant closest to the
    stack (the chooser table "Choosing a variant" in the
    [app-templates README](https://github.com/eSoul-cz/app-templates#choosing-a-variant): kind of
-   project, LSR or Laravel, Astro static, SSR or CMS; [root-files.md](root-files.md)). Resolve the Freelo project through
+   project, LSR or Laravel, Astro static, SSR or CMS; [root-files.md](root-files.md)), and the
+   template addons the plan calls for (`addons/` of app-templates; the stack profile lists the
+   ones its variants take, [stacks/](stacks/)). Resolve the Freelo project through
    `esoul-task-create` so its `## Freelo` block is written in its standard form.
 2. **Skeleton.** For a covered stack, create the project from the published template variant
    closest to the stack: `composer create-project esoul-cz/template-<variant>:dev-main <dir>`
@@ -20,7 +22,13 @@ documents.
    variants also: `laravel new <dir> --using=esoul-cz/template-<variant>`), then `git init`.
    Adopt the template ([checklist below](#adopt-the-template)), then commit it alone, in the
    developer's commit standard (for example `:tada: [infra] Scaffold the project` in the
-   recommended Gitmoji format). Other stacks: the skeleton per the stack profile
+   recommended Gitmoji format). Then take each addon of step 1 the way an existing project does
+   (`esoul-project-update` › `references/addon.md`), from an app-templates checkout:
+   `bin/templates addon:apply <addon> <dir> --no-install` (the template ships no lock yet, so
+   nothing is installed here), one commit each, for example `:sparkles: [addon] Add the pulse
+   addon`. The printed `steps` go into the bootstrap PR's Deploy notes, and the locks of the
+   adoption checklist (item 3) are made after the addons. Other stacks: the skeleton per the
+   stack profile
    (`references/stacks/`). A site with a CMS (`astro-cms`) is three repositories, each created
    from its own template (`template-laravel-cms`, `template-astro-cms-frontend`, and the thin
    root `template-astro-cms`); the root's `bin/add-submodules` then adds the other two as
@@ -46,7 +54,12 @@ documents.
    --dry-run`) and run `init` only for a project that lacks them (then: install the command,
    `init`, review the layers, `sync`; without PHP in the project the command comes from the
    machine, see the skill's "Without PHP in the project"). Light projects take the same layers as
-   full ones, with no rewriting of links in the rendered files. Then append the project part
+   full ones, with no rewriting of links in the rendered files. When the client has a private
+   guideline source (rules shared by several of its projects), add it here:
+   `esoul-guidelines source:add <url>`, choose its layers, `sync`, commit `esoul-guidelines.json`,
+   `esoul-guidelines.lock` and `.esoul/guidelines/`, and record it in `CONTEXT.md` › Sources of
+   truth (name, URL, what it holds; a third-party source needs an ADR first). A source that
+   an addon of step 2 already added is not added twice. Then append the project part
    (`assets/templates/root/AGENTS.md`) **below** the managed block of `AGENTS.md`.
 6. **Fill placeholders.** Replace every `{{…}}` of the copied assets. Unknown values become
    `TBD` plus a `question` issue, never a guess. Remove optional blocks that do not apply. Skip
@@ -125,9 +138,10 @@ leftover as `template-leftover`.
    `APP_NAME`, the README title and its first sentence, and the `composer.json` `name` and
    `description` (the template's `esoul-cz/template-<variant>`; `license` is already
    `proprietary`).
-3. **Locks:** the template ships no lock files. Run `pnpm install` and, in a PHP variant,
-   `composer install` once and commit `composer.lock` and `pnpm-lock.yaml`; the Docker image
-   build fails without them.
+3. **Locks:** the template ships no lock files. After the addons of step 2 are applied (so the
+   locks hold their packages), run `pnpm install` and, in a PHP variant, `composer install`
+   once and commit `composer.lock` and `pnpm-lock.yaml`; the Docker image build fails without
+   them.
 4. **Stays as it is:** `.esoul/template.json` (the update flow of `esoul-project-update` reads
    it), `.esoul/template-LICENSE`, the rendered `docs/project_guidelines/` and
    `esoul-guidelines.lock`, and the `## Getting started` section of `CONTEXT.md` and the README.

@@ -27,6 +27,10 @@ only the Lunar specifics.
 4. Public storefront: the AI-readiness slices apply (`Product type: eshop` adds `AI-06`, the
    feeds); see the skill `esoul-quality-gates`.
 
+## Addons
+
+None: no addon declares `laravel-lunar`. The list is `addons/` of app-templates (README › Addons).
+
 ## Development handover checklist
 
 - [ ] Everything in the Laravel handover checklist ([laravel.md](laravel.md)).
