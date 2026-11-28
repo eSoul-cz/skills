@@ -4,7 +4,8 @@
 // Usage: node scripts/conformance.mjs <project-root> [--tier full|light] [--github owner/repo] [--json]
 //
 // Checks required files (including the guideline config, lock and index), CONTEXT.md sections, leftover
-// {{PLACEHOLDERS}} and `replace-with-…` template values, broken relative links, ADR index consistency, slice IDs, AI-readiness inputs and,
+// {{PLACEHOLDERS}} and `replace-with-…` template values, the `addons` record of `.esoul/template.json` and its `@esoul-addon` markers, the
+// committed copy and ADR of each guideline source, broken relative links, ADR index consistency, slice IDs, AI-readiness inputs and,
 // with --github, issues (work items need a category label, UAT and Freelo link; `question` issues
 // are register entries that need the sections of question.yml) and repository merge settings.
 //
@@ -491,6 +492,165 @@ export function checkTemplateLeftovers(root, files, findings) {
 }
 
 // ---------------------------------------------------------------------------------------------
+// Template addons (ADR-0005) and guideline sources (ADR-0006)
+
+const TEMPLATE_RECORD = '.esoul/template.json';
+const ADDON_NAME = /^[a-z0-9-]+$/;
+const ADDON_KEYS = ['name', 'source', 'commit'];
+// `@esoul-addon <name>` opens a block an addon inserted; `@esoul-addon-end <name>` closes it and is not matched.
+const ADDON_MARKER = /@esoul-addon[ \t]+([a-z0-9-]+)/g;
+const MARKER_FILE_LIMIT = 2 * 1024 * 1024;
+
+// The parsed JSON file, null when it does not exist, undefined (and an error finding) when it is not valid JSON.
+function readJson(root, rel, findings, code) {
+    const text = readText(root, rel);
+    if (text === null) return null;
+    try {
+        return JSON.parse(text);
+    } catch (error) {
+        findings.error(code, `Not valid JSON: ${error.message}.`, rel);
+        return undefined;
+    }
+}
+
+/** Problems with the `addons` list of `.esoul/template.json`, as plain messages (empty: valid). */
+export function addonRecordProblems(addons) {
+    if (!Array.isArray(addons)) return ['`addons` must be a list of `{"name"}` or `{"name", "source", "commit"}` items.'];
+    const problems = [];
+    const seen = new Set();
+    addons.forEach((item, index) => {
+        const label = `addons[${index}]`;
+        if (item === null || typeof item !== 'object' || Array.isArray(item)) {
+            problems.push(`${label} must be an object.`);
+            return;
+        }
+        if (typeof item.name !== 'string' || !ADDON_NAME.test(item.name)) {
+            problems.push(`${label} needs a \`name\` of lowercase letters, digits and \`-\`.`);
+        } else if (seen.has(item.name)) {
+            problems.push(`${label}: addon \`${item.name}\` is listed twice.`);
+        } else {
+            seen.add(item.name);
+        }
+        const unknown = Object.keys(item).filter((key) => !ADDON_KEYS.includes(key));
+        if (unknown.length > 0) problems.push(`${label} has unknown key(s) ${unknown.join(', ')}.`);
+        for (const key of ['source', 'commit']) {
+            if (item[key] !== undefined && (typeof item[key] !== 'string' || item[key].trim() === '')) {
+                problems.push(`${label}: \`${key}\` must be a non-empty string.`);
+            }
+        }
+        if (item.commit !== undefined && item.source === undefined) {
+            problems.push(`${label}: \`commit\` without \`source\`; an addon of app-templates is covered by the top-level \`commit\`.`);
+        }
+    });
+    return problems;
+}
+
+/**
+ * `addons` of `.esoul/template.json` has the ADR-0005 shape, and every `@esoul-addon <name>`
+ * marker in a tracked text file names a recorded addon (an update selects an addon's changelog
+ * entries by the record, so an unrecorded addon would never be updated).
+ */
+export function checkAddons(root, files, findings) {
+    const record = readJson(root, TEMPLATE_RECORD, findings, 'addons-record');
+    if (record === undefined) return;
+    const recorded = new Set();
+    if (record !== null) {
+        if (typeof record !== 'object' || Array.isArray(record)) {
+            findings.error('addons-record', 'The record must be a JSON object with `variant`, `commit`, `declined` and `addons`.', TEMPLATE_RECORD);
+            return;
+        }
+        if (record.addons !== undefined) {
+            for (const problem of addonRecordProblems(record.addons)) findings.error('addons-record', problem, TEMPLATE_RECORD);
+            if (Array.isArray(record.addons)) {
+                for (const item of record.addons) {
+                    if (typeof item?.name === 'string') recorded.add(item.name);
+                }
+            }
+        }
+    }
+
+    const unrecorded = new Map();
+    for (const rel of files) {
+        if (isSkipped(rel) || rel === TEMPLATE_RECORD) continue;
+        let buffer;
+        try {
+            const full = path.join(root, rel);
+            const stat = statSync(full);
+            if (!stat.isFile() || stat.size > MARKER_FILE_LIMIT) continue;
+            buffer = readFileSync(full);
+        } catch {
+            continue;
+        }
+        if (buffer.subarray(0, 8192).includes(0)) continue;
+        const text = buffer.toString('utf8');
+        if (!text.includes('@esoul-addon')) continue;
+        for (const match of text.matchAll(ADDON_MARKER)) {
+            if (recorded.has(match[1])) continue;
+            if (!unrecorded.has(match[1])) unrecorded.set(match[1], new Set());
+            unrecorded.get(match[1]).add(rel);
+        }
+    }
+    for (const [name, where] of unrecorded) {
+        const why = record === null ? `${TEMPLATE_RECORD} does not exist` : `\`addons\` of ${TEMPLATE_RECORD} does not list it`;
+        findings.error('addon-marker', `\`@esoul-addon ${name}\` marker in ${listSome([...where], 6)}, but ${why}; an update would never select the addon's changelog entries (esoul-project-update › references/addon.md).`, [...where][0]);
+    }
+}
+
+/** Host and owner of a git URL (`https://host/owner/repo.git`, `git@host:owner/repo.git`, `ssh://git@host/owner/repo`); null for a local path. */
+export function parseGitUrl(url) {
+    const scp = url.match(/^[\w.-]+@([\w.-]+):([^/\s]+)\/[^\s]+$/);
+    if (scp) return { host: scp[1].toLowerCase(), owner: scp[2] };
+    const scheme = url.match(/^[a-z][a-z0-9+.-]*:\/\/(?:[^@/\s]+@)?([^/:\s]+)(?::\d+)?\/([^/\s]+)\/[^\s]+$/i);
+    if (scheme) return { host: scheme[1].toLowerCase(), owner: scheme[2] };
+    return null;
+}
+
+function isEsoulUrl(url) {
+    const parsed = parseGitUrl(url);
+    return parsed !== null && parsed.host === 'github.com' && parsed.owner.toLowerCase() === 'esoul-cz';
+}
+
+/**
+ * Every source of `esoul-guidelines.json` has its committed copy `.esoul/guidelines/<source>/`
+ * (with the `source.json` that `sync` copies), and a source outside eSoul-cz is named in an ADR
+ * of `docs/adr/` (ADR-0006: choosing a third-party source is a decision a reviewer must see).
+ */
+export function checkGuidelineSources(root, findings) {
+    const config = readJson(root, 'esoul-guidelines.json', findings, 'guidelines-config');
+    const sources = config?.sources;
+    if (sources === undefined) return;
+    if (sources === null || typeof sources !== 'object' || Array.isArray(sources)) {
+        findings.error('guidelines-config', '`sources` must be an object of `name: {url, ref}`.', 'esoul-guidelines.json');
+        return;
+    }
+
+    const adrDir = path.join(root, 'docs/adr');
+    const adrs = existsSync(adrDir)
+        ? readdirSync(adrDir)
+            .filter((name) => /^\d{4}-.+\.md$/.test(name) && !name.startsWith('0000-'))
+            .map((name) => readText(root, `docs/adr/${name}`) ?? '')
+        : [];
+
+    for (const [name, source] of Object.entries(sources)) {
+        const copy = `.esoul/guidelines/${name}`;
+        if (!exists(root, copy) || !statSync(path.join(root, copy)).isDirectory()) {
+            findings.error('guideline-source-copy', `Guideline source \`${name}\` is configured but its committed copy \`${copy}/\` is missing; run \`esoul-guidelines sync\` and commit it.`, 'esoul-guidelines.json');
+        } else if (!exists(root, `${copy}/source.json`)) {
+            findings.error('guideline-source-copy', `The copy \`${copy}/\` of guideline source \`${name}\` has no \`source.json\`; run \`esoul-guidelines sync --force\` (the copy is never edited by hand).`, copy);
+        }
+        const url = typeof source?.url === 'string' ? source.url : null;
+        if (url === null) {
+            findings.error('guidelines-config', `Guideline source \`${name}\` has no \`url\`.`, 'esoul-guidelines.json');
+        } else if (!isEsoulUrl(url)) {
+            const mention = new RegExp(`(?<![\\w-])${name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?![\\w-])`, 'i');
+            if (!adrs.some((text) => mention.test(text))) {
+                findings.warn('guideline-source-adr', `Guideline source \`${name}\` (${url}) is not from eSoul-cz and no ADR in docs/adr/ names it; choosing it is a decision a reviewer must see (esoul-guidelines › Guideline sources).`, 'esoul-guidelines.json');
+            }
+        }
+    }
+}
+
+// ---------------------------------------------------------------------------------------------
 // Relative links
 
 // Per-item templates (`_poznamka.md`, `0000-template.md`) link to example targets by design.
@@ -874,6 +1034,8 @@ export function runConformance(root, { tier: tierFlag = null, github = null, gh 
     const files = trackedFiles(absolute, findings);
     checkPlaceholders(absolute, files, findings);
     checkTemplateLeftovers(absolute, files, findings);
+    checkAddons(absolute, files, findings);
+    checkGuidelineSources(absolute, findings);
     checkLinks(absolute, files, findings);
     checkAdrs(absolute, findings);
     const { rel: sliceFile, slices } = tier === 'full' ? checkSlices(absolute, findings) : { rel: null, slices: [] };
