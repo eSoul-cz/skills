@@ -7,7 +7,7 @@ import path from 'node:path';
 import { after, test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 
-import { fencedLines, makeGh, REQUIRED_FILES, runConformance, sections } from './conformance.mjs';
+import { addonRecordProblems, fencedLines, makeGh, parseGitUrl, REQUIRED_FILES, runConformance, sections } from './conformance.mjs';
 
 const SCRIPT = fileURLToPath(new URL('./conformance.mjs', import.meta.url));
 const temp = mkdtempSync(path.join(tmpdir(), 'esoul-conformance-'));
@@ -600,4 +600,160 @@ test('profile and tasking convention kept only in GLOSSARY.md are read, with a w
     assert.ok(!codes(result, 'warning').includes('profile-missing'));
     assert.deepEqual(find(result, 'convention-in-glossary').map((f) => f.file), ['GLOSSARY.md', 'GLOSSARY.md']);
     assert.ok(find(result, 'context-section').some((f) => /Tasking convention/.test(f.message)), 'CONTEXT.md still lacks the section');
+});
+
+const record = (extra = {}) => `${JSON.stringify({ variant: 'laravel-inertia', commit: 'abc123', declined: [], ...extra }, null, 4)}\n`;
+const marker = (name, end = false) => `    // @esoul-addon${end ? '-end' : ''} ${name}\n`;
+
+test('a well-formed `addons` record and markers of recorded addons are clean; no record means nothing to check', () => {
+    const files = fullFiles({
+        '.esoul/template.json': record({ addons: [{ name: 'pulse' }, { name: 'acme-sso', source: 'git@github.com:acme/sso.git', commit: 'def456' }, { name: 'local', source: '../local' }] }),
+        'bootstrap/providers.php': `<?php\n${marker('pulse')}    Pulse::class,\n${marker('pulse', true)}    // @esoul-slot providers\n`,
+        'docs/pulse.md': '# Pulse\n\nThe block is delimited by `@esoul-addon pulse` and `@esoul-addon-end pulse`.\n',
+        'docs/blob.bin': 'x\0@esoul-addon ghost\n',
+    });
+    const result = runConformance(project(files));
+    for (const code of ['addons-record', 'addon-marker']) assert.equal(find(result, code).length, 0, code);
+    assert.deepEqual(codes(result, 'error'), []);
+
+    const noRecord = runConformance(project(fullFiles({ 'bootstrap/providers.php': marker('pulse') })));
+    assert.match(find(noRecord, 'addon-marker')[0].message, /does not exist/);
+    assert.equal(find(runConformance(project(fullFiles())), 'addon-marker').length, 0);
+    assert.equal(find(runConformance(project(fullFiles({ '.esoul/template.json': record() }))), 'addons-record').length, 0);
+});
+
+test('a malformed `addons` record is an error, one finding per problem', () => {
+    const run = (addons) => find(runConformance(project(fullFiles({ '.esoul/template.json': record({ addons }) }))), 'addons-record');
+    assert.match(run('pulse')[0].message, /must be a list/);
+    assert.match(run(['pulse'])[0].message, /must be an object/);
+    assert.match(run([{ name: 'Pulse' }])[0].message, /lowercase letters/);
+    assert.match(run([{ name: 'pulse' }, { name: 'pulse' }])[0].message, /listed twice/);
+    assert.match(run([{ name: 'pulse', commit: 'abc' }])[0].message, /`commit` without `source`/);
+    assert.match(run([{ name: 'pulse', source: 'x', version: 1 }])[0].message, /unknown key\(s\) version/);
+    assert.match(run([{ name: 'pulse', source: '' }])[0].message, /`source` must be a non-empty string/);
+    assert.equal(run([{ name: 'a', commit: 1 }, { name: 'b', version: 2 }]).length, 3);
+    assert.equal(run([{ name: 'pulse' }])[0], undefined);
+    assert.equal(run(['pulse']).every((item) => item.severity === 'error' && item.file === '.esoul/template.json'), true);
+    assert.deepEqual(addonRecordProblems([{ name: 'pulse' }]), []);
+
+    const invalid = find(runConformance(project(fullFiles({ '.esoul/template.json': '{"variant":' }))), 'addons-record');
+    assert.match(invalid[0].message, /Not valid JSON/);
+});
+
+test('a record holding JSON `null` is an error, a missing record is not', () => {
+    const nullRecord = find(runConformance(project(fullFiles({ '.esoul/template.json': 'null\n' }))), 'addons-record');
+    assert.equal(nullRecord.length, 1);
+    assert.equal(nullRecord[0].severity, 'error');
+    assert.match(nullRecord[0].message, /must be a JSON object/);
+
+    assert.equal(find(runConformance(project(fullFiles())), 'addons-record').length, 0);
+});
+
+test('an `@esoul-addon` marker of an addon missing from the record is an error naming its files', () => {
+    const root = project(fullFiles({
+        '.esoul/template.json': record({ addons: [{ name: 'pulse' }] }),
+        'bootstrap/providers.php': `<?php\n${marker('pulse')}    Pulse::class,\n${marker('pulse', true)}${marker('acme-sso')}    Sso::class,\n${marker('acme-sso', true)}`,
+        'docker/supervisor.conf': '# @esoul-addon acme-sso\n[program:sso]\n# @esoul-addon-end acme-sso\n',
+        'vendor/pkg/file.php': marker('ghost'),
+    }));
+    const found = find(runConformance(root), 'addon-marker');
+    assert.equal(found.length, 1);
+    assert.equal(found[0].severity, 'error');
+    assert.match(found[0].message, /`@esoul-addon acme-sso` marker in bootstrap\/providers\.php, docker\/supervisor\.conf/);
+    assert.match(found[0].message, /does not list it/);
+});
+
+test('git URLs: host and owner are read from https, ssh and scp forms; a local path has none', () => {
+    assert.deepEqual(parseGitUrl('https://github.com/eSoul-cz/skills.git'), { host: 'github.com', owner: 'eSoul-cz' });
+    assert.deepEqual(parseGitUrl('git@github.com:acme/guidelines.git'), { host: 'github.com', owner: 'acme' });
+    assert.deepEqual(parseGitUrl('ssh://git@gitlab.example.test:2222/acme/g.git'), { host: 'gitlab.example.test', owner: 'acme' });
+    assert.equal(parseGitUrl('../guidelines'), null);
+});
+
+const sourcesFiles = (sources, extra = {}) => fullFiles({
+    'esoul-guidelines.json': `${JSON.stringify({ sources, layers: ['general', 'acme:package/sso'] })}\n`,
+    ...extra,
+});
+
+test('a configured guideline source needs its committed copy with source.json', () => {
+    const sources = { acme: { url: 'git@github.com:eSoul-cz/acme-guidelines.git', ref: 'main' } };
+    const missing = find(runConformance(project(sourcesFiles(sources))), 'guideline-source-copy');
+    assert.equal(missing.length, 1);
+    assert.equal(missing[0].severity, 'error');
+    assert.match(missing[0].message, /`acme`.*`\.esoul\/guidelines\/acme\/` is missing/);
+
+    const incomplete = find(runConformance(project(sourcesFiles(sources, { '.esoul/guidelines/acme/package/sso/auth.md': '# Auth\n' }))), 'guideline-source-copy');
+    assert.match(incomplete[0].message, /no `source\.json`/);
+
+    const complete = runConformance(project(sourcesFiles(sources, { '.esoul/guidelines/acme/source.json': '{"name": "acme"}\n' })));
+    assert.equal(find(complete, 'guideline-source-copy').length, 0);
+    assert.deepEqual(codes(complete, 'error'), []);
+    assert.deepEqual(codes(complete, 'warning'), []);
+
+    assert.equal(find(runConformance(project(fullFiles())), 'guideline-source-copy').length, 0);
+});
+
+test('a guideline source copy that Git does not track counts as missing', () => {
+    const sources = { acme: { url: 'git@github.com:eSoul-cz/acme-guidelines.git', ref: 'main' } };
+    const copy = { '.esoul/guidelines/acme/source.json': '{"name": "acme"}\n' };
+
+    const untracked = find(runConformance(project(sourcesFiles(sources), { untracked: copy })), 'guideline-source-copy');
+    assert.equal(untracked.length, 1);
+    assert.match(untracked[0].message, /`\.esoul\/guidelines\/acme\/` exists but Git tracks nothing in it/);
+
+    const ignored = find(runConformance(project(sourcesFiles(sources, { '.gitignore': '.esoul/guidelines/\n' }), { untracked: copy })), 'guideline-source-copy');
+    assert.match(ignored[0].message, /Git tracks nothing/);
+
+    const noSourceJson = find(runConformance(project(sourcesFiles(sources, { '.esoul/guidelines/acme/package/sso/auth.md': '# Auth\n' }), { untracked: copy })), 'guideline-source-copy');
+    assert.match(noSourceJson[0].message, /`source\.json` that Git does not track/);
+});
+
+test('a tracked guideline source copy deleted from disk counts as missing', () => {
+    const sources = { acme: { url: 'git@github.com:eSoul-cz/acme-guidelines.git', ref: 'main' } };
+    const copy = { '.esoul/guidelines/acme/source.json': '{"name": "acme"}\n', '.esoul/guidelines/acme/package/sso/auth.md': '# Auth\n' };
+
+    const withoutDir = project(sourcesFiles(sources, copy));
+    rmSync(path.join(withoutDir, '.esoul/guidelines/acme'), { recursive: true });
+    assert.match(find(runConformance(withoutDir), 'guideline-source-copy')[0].message, /`\.esoul\/guidelines\/acme\/` is missing/);
+
+    const withoutManifest = project(sourcesFiles(sources, copy));
+    rmSync(path.join(withoutManifest, '.esoul/guidelines/acme/source.json'));
+    assert.match(find(runConformance(withoutManifest), 'guideline-source-copy')[0].message, /has no `source\.json`/);
+});
+
+test('a source outside eSoul-cz without an ADR that names it is a warning; an ADR clears it', () => {
+    const copy = { '.esoul/guidelines/acme/source.json': '{"name": "acme"}\n' };
+    const thirdParty = { acme: { url: 'git@github.com:acme/guidelines.git', ref: 'main' } };
+
+    const warned = find(runConformance(project(sourcesFiles(thirdParty, copy))), 'guideline-source-adr');
+    assert.equal(warned.length, 1);
+    assert.equal(warned[0].severity, 'warning');
+    assert.match(warned[0].message, /`acme` \(git@github\.com:acme\/guidelines\.git\)/);
+
+    const adrFiles = (text) => ({
+        ...copy,
+        'docs/adr/0002-acme-rules.md': `${adr('accepted')}\n${text}\n`,
+        'docs/adr/index.md': adrIndex([['0001-use-laravel.md', 'accepted'], ['0002-acme-rules.md', 'accepted']]),
+    });
+    const named = runConformance(project(sourcesFiles(thirdParty, adrFiles('The project takes the guideline source `acme` for its house rules.'))));
+    assert.equal(find(named, 'guideline-source-adr').length, 0);
+
+    const other = runConformance(project(sourcesFiles(thirdParty, adrFiles('The acmecorp rules and acme-sso are unrelated.'))));
+    assert.equal(find(other, 'guideline-source-adr').length, 1);
+
+    for (const url of ['https://github.com/eSoul-cz/acme-guidelines', 'git@github.com:esoul-cz/acme-guidelines.git']) {
+        const own = runConformance(project(sourcesFiles({ acme: { url, ref: 'main' } }, copy)));
+        assert.equal(find(own, 'guideline-source-adr').length, 0, url);
+    }
+    for (const url of ['https://gitlab.com/eSoul-cz/acme-guidelines.git', '../acme-guidelines']) {
+        const foreign = runConformance(project(sourcesFiles({ acme: { url, ref: 'main' } }, copy)));
+        assert.equal(find(foreign, 'guideline-source-adr').length, 1, url);
+    }
+});
+
+test('a source without a url and an invalid sources value are errors', () => {
+    const noUrl = runConformance(project(sourcesFiles({ acme: { ref: 'main' } }, { '.esoul/guidelines/acme/source.json': '{}\n' })));
+    assert.match(find(noUrl, 'guidelines-config')[0].message, /has no `url`/);
+    const bad = runConformance(project(fullFiles({ 'esoul-guidelines.json': '{"sources": ["acme"]}\n' })));
+    assert.match(find(bad, 'guidelines-config')[0].message, /`sources` must be an object/);
 });

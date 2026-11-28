@@ -1,13 +1,15 @@
 ---
 name: esoul-project-update
-description: "Use to update an existing eSoul project: its eSoul setup (guidelines version, `skills-lock.json`, retired skill names in its files; references/setup.md), or a template-born project to the latest app-templates (applies the changelog entries added since the commit in `.esoul/template.json`, one commit each, in one PR; skips declined entries; adopts a project without `.esoul/template.json`). Not for new projects or retrofits (esoul-project-lifecycle)."
+description: "Use to update an existing eSoul project: its eSoul setup (guidelines version and sources, `skills-lock.json`, retired skill names; references/setup.md), or a template-born project to the latest app-templates (applies the changelog entries since the commit in `.esoul/template.json`, also of its external addons, one commit each, in one PR; skips declined entries; adopts a project without the record), or to take a template addon (\"add Pulse to the project\", \"take an addon\"; references/addon.md). Not for new projects or retrofits (esoul-project-lifecycle)."
 ---
 
 # eSoul project update
 
-Two procedures, one skill. **Setup update:** the project's guidelines version, `skills-lock.json` and the retired skill names in its files ([references/setup.md](references/setup.md)). **Template update:** the steps below. A project that lags both takes the setup update first.
+Three procedures, one skill. **Setup update:** the project's guidelines version, its guideline sources, `skills-lock.json` and the retired skill names in its files ([references/setup.md](references/setup.md)). **Template update:** the steps below. **Take an addon:** add a template addon to the project ([references/addon.md](references/addon.md)). A project that lags both updates takes the setup update first.
 
 A project built from `eSoul-cz/app-templates` records `{variant, commit, declined}` in `.esoul/template.json`: the variant it follows, the last app-templates commit it has caught up with, and the changelog entries (or, after an adoption, groups of files: [references/adopt.md](references/adopt.md)) it deliberately never takes. The template has no versions or tags: the entries of `CHANGELOG.md` in `eSoul-cz/app-templates` (newest first, each with `Affects:` and `Migration:`) are the update interface, and `main` of `eSoul-cz/template-<variant>` is the latest template. This skill carries the project from the recorded commit to `main` in one reviewable PR and never overwrites what the project made its own. Template facts: the builder's README, "Publishing flow" and "Updating existing projects".
+
+`.esoul/template.json` also lists the template addons the project took (`addons`: `{name}`, or `{name, source, commit}` for an external addon, ADR-0005 in `eSoul-cz/esoul-infrastructure`). An addon of app-templates is covered by `commit`; an external addon has its own `CHANGELOG.md` and its own recorded `commit`, which the template update moves too. An entry that names an addon applies only to a project that lists it.
 
 Requires `esoul-workflow` (branch, checks, PR), `esoul-review` (finish the PR), authenticated `gh`, `git`, Node 22 for the helper. Commits follow the developer's own commit standard; the recommended Gitmoji format (used in the examples below) is written by `gitmoji-commit` when installed, otherwise by hand. `$SKILL_DIR` is this skill's directory. The agent never merges.
 
@@ -19,6 +21,7 @@ Requires `esoul-workflow` (branch, checks, PR), `esoul-review` (finish the PR), 
    - missing, or present without `commit` (an old record with a `version` key): adopt it first ([references/adopt.md](references/adopt.md), a retrofit action of `esoul-project-lifecycle` done here only for the update), then continue with the commit it recorded;
    - `commit: null`: [references/adopt.md](references/adopt.md), "commit: null" replaces steps 3 to 5 with a per-file comparison;
    - `{variant, commit}`: continue; `declined` is optional and read in step 3.
+   - `addons` is read in step 3 and step 4 (external addons); `changelog.mjs` stops with the reason on a malformed list: ask the user, and never edit the list to get past it.
 4. The variant exists as `variants/<variant>.json` in app-templates `main`; otherwise stop and ask the user (renamed or split variant, as `astro-laravel-cms` was).
 
 Done when the variant, the recorded commit and the branch name are known.
@@ -53,6 +56,8 @@ Then offer the trailing difference as one more entry, "unlisted changes" ([refer
 
 The plan written in step 5 (`plan.json`) lists the entries to apply (selected and unlisted), oldest first; declined and not-applicable entries are not part of it.
 
+An entry with ``Affects: addon `pulse` / …`` is selected only when `addons` lists that addon and is `notApplicable` with that reason otherwise; the layers it names never select it on their own.
+
 Done when every changelog entry added after the recorded commit is in exactly one of `selected`, `declined` or `notApplicable`, and the trailing difference is empty or offered.
 
 ## 4. Apply, entry by entry
@@ -61,23 +66,26 @@ Follow [references/apply.md](references/apply.md): per entry, the template delta
 
 Every entry ends as `applied`, `skipped` (with the reason) or `conflict` (with the files). A `skipped` entry the project will never take is offered for `declined`. Nothing is dropped without a status.
 
+External addons: for each `addons` item with a `source`, apply the entries of that repository's `CHANGELOG.md` since its recorded `commit` ([references/apply.md](references/apply.md), "External addons"). When `esoul-guidelines.json` has a `sources` item with the same `url`, run `esoul-guidelines update <source>` for it too, keep its output for the PR and reconcile as [references/setup.md](references/setup.md) §3 describes.
+
 ## 5. Record
 
-Write the plan (`{base, head, entries:[{title, commit, status}], declined:[{title, reason}]}`; `entries` oldest first and without the entries declined in this run, `declined` only the titles declined in this run, `head` = `git -C "$AT" rev-parse origin/HEAD`) and run:
+Write the plan (`{base, head, entries:[{title, commit, status}], declined:[{title, reason, source?}], addons:[{name, base, head, entries}]}`; `entries` oldest first and without the entries declined in this run, `declined` only the titles declined in this run (`source` only on an external addon's entry, [apply.md](references/apply.md) › External addons), `head` = `git -C "$AT" rev-parse origin/HEAD`; `addons` one item per external addon with the same `base`, `head` and `entries` of its own changelog, omitted without one) and run:
 
 ```bash
 node "$SKILL_DIR/scripts/changelog.mjs" record "$TMP/plan.json" --template "$PROJECT/.esoul/template.json"
 ```
 
-It prints the `commit` and rewrites `.esoul/template.json` with it and the extended `declined` list (a four-space JSON file with a trailing newline). Commit the file as `:arrow_up: [template] Record app-templates <short sha>`. The record advances over the leading run of applied entries, so a skipped or conflicting entry is offered again by the next run, together with everything after it; declined entries never hold it back.
+It prints the `commit` and rewrites `.esoul/template.json` with it, the extended `declined` list and the new `commit` of each external addon (a four-space JSON file with a trailing newline). Commit the file as `:arrow_up: [template] Record app-templates <short sha>`. The record advances over the leading run of applied entries, for the template and for each addon alike, so a skipped or conflicting entry is offered again by the next run, together with everything after it; declined entries never hold it back.
 
-Done when `.esoul/template.json` holds the printed `commit`, every declined title is in its `declined` list, and the commit list matches the `applied` statuses.
+Done when `.esoul/template.json` holds the printed `commit` (and the printed `commit` of each external addon), every declined title is in its `declined` list, and the commit list matches the `applied` statuses.
 
 ## 6. Verify and open the PR
 
 Run the project's checks as `esoul-workflow` and the project's `testing.md` define them. Fill the repository's PR template (the checks, `No test:` and Deploy notes lines are its fields, `docs/project_guidelines/workflow.md` › Pull requests) and add:
 
 - the applied entries (title and what changed in this project), the skipped ones with the reason, the conflicting ones with the files and the side kept (project), the declined ones (new ones marked) with their reason, the not-applicable ones as one line;
+- per external addon, the same lists for its entries, and the guideline source updates with the changelog lines `esoul-guidelines update` printed;
 - under Deploy notes, the notes assembled from the entries' `Migration:` lines (new variables, secrets, a migration that needs a backup), or `none`;
 - the next step when entries remain: "the next run re-offers the listed entries".
 

@@ -1,6 +1,6 @@
 ---
 name: esoul-guidelines
-description: Read, install, sync and check the eSoul engineering guidelines of a repository (`esoul-guidelines` command, `docs/project_guidelines/`, managed block in `AGENTS.md`). Use before changing code to find the rules of the area, when a repository has no or outdated guidelines, when asked to init, update, sync or check them, or to add project-specific rules.
+description: Read, install, sync and check the eSoul engineering guidelines of a repository (`esoul-guidelines` command, `docs/project_guidelines/`, managed block in `AGENTS.md`) and its guideline sources (`source:add`, `update`). Use before changing code to find the rules of the area, when a repository has no or outdated guidelines, when asked to init, update, sync or check them, to add or update a guideline source, or to add project-specific rules.
 ---
 
 # eSoul guidelines
@@ -14,8 +14,9 @@ install routes, drift); read it there and do not copy it.
 ## Read the rules (before changing code)
 
 1. Read `docs/project_guidelines/index.md` and the files that cover what you touch.
-2. Project-specific rules sit below the managed block of `AGENTS.md` and in the project's own
-   files next to the rendered ones (step 5); they add to the guidelines. A `Project exception`
+2. Project-specific rules sit below the managed block of `AGENTS.md`, in the project's own
+   files next to the rendered ones (step 5) and in the layers of its guideline sources (step 7,
+   copied to `.esoul/guidelines/`, never edited); they add to the guidelines. A `Project exception`
    paragraph under a heading is the one place a project overrides a rule (step 6).
 3. Cite a rule as `docs/project_guidelines/<file>.md` › Heading: the flat file name as rendered
    into the repository, no layer folder (`docs/project_guidelines/workflow.md` › Commits).
@@ -107,8 +108,8 @@ as a request to `esoul-cz/guidelines`.
 esoul-guidelines sync
 ```
 
-Commit `esoul-guidelines.json`, `esoul-guidelines.lock`, `docs/project_guidelines/` and
-`AGENTS.md` (the managed block). `sync` refuses to overwrite a block that was edited locally;
+Commit `esoul-guidelines.json`, `esoul-guidelines.lock`, `docs/project_guidelines/`, `AGENTS.md`
+(the managed block) and, with guideline sources, `.esoul/guidelines/`. `sync` refuses to overwrite a block that was edited locally;
 move the edit below the block instead of using `--force`. A new guideline version arrives with
 `composer update esoul-cz/guidelines` (or the newer PHAR) followed by `sync`; another minor needs
 the constraint raised first, because on 0.x `^0.3` never reaches 0.4 (`composer require --dev
@@ -151,6 +152,10 @@ needs a recorded client decision, an updated guideline and an updated parity tes
 `AGENTS.md` short: the managed block points to the index, the project part lists only what an
 agent applies on every task.
 
+Where a project-specific rule goes: a rule only this project needs stays in the project (the
+files above). A rule that several projects of one client or product share goes into a guideline
+source (step 7), so it is written and updated once.
+
 Done when each new rule is checkable and no rule restates a managed one.
 
 ## 6. Project exceptions
@@ -176,11 +181,45 @@ format are in the guidelines README › Project exceptions; do not copy it.
    `<!-- from: <layer> -->` comment precedes text from a later layer, text without one is from the first
    layer that defines the file (usually `general`). The anchor is the GitHub slug of its heading. Run
    `sync`: the managed file now carries `Project exception: …` with the ADR link under that heading.
+   A rule of a guideline source carries its prefix, `acme:package/sso/auth.md#tokens` (step 7).
 4. **Read it.** While reading the rules (above), a `Project exception` paragraph under a heading
    means the text under the marker applies instead of the rule, and the ADR explains why.
 5. **Keep it valid.** `esoul-guidelines check` fails when the rule's heading is renamed or removed in
    a new guideline version, the layer is no longer selected, or the ADR file is missing. Re-decide
    with the person: update the anchor if the rule only moved, drop the exception if the guideline
    now covers it, or fix the ADR path.
+6. **A source replaces an eSoul rule without an exception.** A guideline source chosen by the
+   project may replace a section of a bundled file (`<!-- replace -->`); choosing the source is
+   the decision, so no exception and no ADR entry are needed for the replacement itself. Name
+   every replaced rule (file, heading, what replaces it) in the PR that adds or updates the
+   source, so a reviewer sees it. A third-party source needs an ADR that names it. The hard
+   rules of item 2 stay out of reach: an exception cannot waive a `security-and-data` rule,
+   whichever layer or source it comes from.
 
 Done when the exception is in the ADR and in `esoul-guidelines.json`, `sync` rendered the marker and `check` exits 0.
+
+## 7. Guideline sources
+
+A source is a repository that supplies guideline layers: a client's house rules, rules for a
+private library, a template addon's rules. The guidelines README › Guideline sources documents
+the format, the lock and the commands; do not copy it. Read a source's rules like the bundled
+ones, from `docs/project_guidelines/`.
+
+1. **Add.** `esoul-guidelines source:add <url> [--ref=main]` reads the source's
+   `guidelines/source.json`, adds `sources.<name>` to `esoul-guidelines.json`, offers its layers
+   (without a terminal it prints them: list the ones the project needs under `layers`) and runs
+   `sync`. Adding a source is the person's decision; ask first.
+2. **Prefixed ids.** A layer of a source is `<source>:<layer>` (`acme:package/sso`), bundled
+   layers stay unprefixed, and an exception rule takes the same prefix
+   (`acme:package/sso/auth.md#tokens`, step 6). Layers merge in config order: list a source's
+   layers after the bundled ones they adapt.
+3. **Update.** `esoul-guidelines update [source...]` (`--dry-run` first) moves each pin to the
+   head of its `ref`, re-copies, re-renders and prints the lines the source's `CHANGELOG.md`
+   gained. Put them in the PR and reconcile them like a new package version
+   (`esoul-project-update` › `references/setup.md` §3 does this for a setup update).
+4. **Never edit `.esoul/guidelines/`.** It is the committed copy `sync` generates; `sync`
+   refuses a hand-edited copy and `check` (offline, from the copy) fails on it. A change to a
+   source's rule is a PR in the source's repository, then `update`.
+
+Done when `sync --dry-run` writes nothing, `check` exits 0, `.esoul/guidelines/<source>/` is
+committed for every configured source, and the PR names the rules a source replaces.

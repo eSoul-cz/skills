@@ -50,6 +50,16 @@ On top of the root files and the light-tier docs ([bootstrap.md](../bootstrap.md
 Mutation testing does not apply. For `B-admin`, server code (Effect services, Actions) gets unit
 tests in the same `Checks` stage.
 
+## Addons
+
+Optional template capabilities, taken with `addon:apply` ([bootstrap.md](../bootstrap.md) step 2; later: `esoul-project-update` › `references/addon.md`). The source of truth is `addons/` of app-templates (README › Addons).
+
+| Addon | Variants | Adds |
+|---|---|---|
+| `pulse` | `astro-cms` (root repository) | the `/pulse` nginx location for the CMS backend's Pulse; the backend takes the addon itself ([laravel.md](laravel.md)) |
+
+`astro-static`, `astro-ssr` and `astro-cms-frontend` have no addon.
+
 ## Development handover checklist
 
 - [ ] Archetype, render mode, content-editing model and form handling recorded in

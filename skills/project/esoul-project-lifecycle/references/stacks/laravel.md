@@ -56,6 +56,16 @@ On top of the root files and the docs tree ([bootstrap.md](../bootstrap.md)):
    commit `composer.lock` and `pnpm-lock.yaml` before the first Docker build, which fails without
    them (the same step as in [lsr.md](lsr.md)).
 
+## Addons
+
+Optional template capabilities, taken with `addon:apply` ([bootstrap.md](../bootstrap.md) step 2; later: `esoul-project-update` › `references/addon.md`). The source of truth is `addons/` of app-templates (README › Addons).
+
+| Addon | Variants | Adds |
+|---|---|---|
+| `pulse` | `laravel-inertia`, `laravel-filament`, `laravel-inertia-filament`, `laravel-cms` | Laravel Pulse: dashboard, `pulse:check` worker, `viewPulse` gate (a Filament page in the Filament variants) |
+
+`laravel-lunar` has no addon. A CMS site takes Pulse's backend part here and its nginx part in the `astro-cms` root repository ([astro.md](astro.md)).
+
 ## Development handover checklist
 
 Gate B4 is green only when all of these hold on `main`:
