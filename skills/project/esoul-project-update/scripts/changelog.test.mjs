@@ -511,3 +511,51 @@ test('the CLI selects addon entries by the record and records the commit of an e
     write({ variant: 'laravel-inertia', commit: 'c0', declined: [], addons: [{ name: 'pulse' }, { name: 'pulse' }] });
     assert.equal(run('select', '--head', join(dir, 'head.md'), '--variant', 'laravel-inertia', '--layers', 'common', '--template', template).status, 2);
 });
+
+test('an explicit `addons: null` is rejected, not read as an empty list', () => {
+    assert.throws(() => parseAddons({ addons: null }), /"addons" must be a list/);
+    assert.throws(() => updatedRecord({ variant: 'v', commit: 'c', addons: null }, { commit: 'h', addons: { x: 'a' } }), /"addons" must be a list/);
+
+    const script = fileURLToPath(new URL('./changelog.mjs', import.meta.url));
+    const dir = mkdtempSync(join(tmpdir(), 'changelog-'));
+    writeFileSync(join(dir, 'head.md'), ADDON_CHANGELOG);
+    writeFileSync(join(dir, 'template.json'), JSON.stringify({ variant: 'laravel-inertia', commit: 'c0', declined: [], addons: null }));
+    const result = spawnSync(process.execPath, [script, 'select', '--head', join(dir, 'head.md'), '--variant', 'laravel-inertia', '--layers', 'common', '--template', join(dir, 'template.json')], { encoding: 'utf8' });
+    assert.equal(result.status, 2);
+    assert.match(result.stderr, /"addons" must be a list/);
+});
+
+test('a record rewrite moves only the addons of the plan, never an inherited property like `constructor`', () => {
+    const source = 'git@github.com:acme/constructor.git';
+    const record = { variant: 'v', commit: 'c0', declined: [], addons: [{ name: 'constructor', source, commit: 'k0' }, { name: 'acme-sso', source: 'git@github.com:acme/sso.git', commit: 'a0' }] };
+
+    const other = updatedRecord(record, { commit: 'h', addons: { 'acme-sso': 'a9' } });
+    assert.deepEqual(other.addons[0], { name: 'constructor', source, commit: 'k0' });
+    assert.equal(other.addons[1].commit, 'a9');
+
+    const explicit = updatedRecord(record, { commit: 'h', addons: { constructor: 'k9' } });
+    assert.deepEqual(explicit.addons[0], { name: 'constructor', source, commit: 'k9' });
+    assert.equal(explicit.addons[1].commit, 'a0');
+});
+
+test('a declined item with a source belongs to that addon alone; one without belongs to the template', () => {
+    const source = 'git@github.com:acme/sso.git';
+    const entries = applyOrder(parseChangelog(ADDON_CHANGELOG));
+    const project = { variant: 'laravel-inertia', layers: ['common', 'laravel/base'] };
+    const title = 'Render guidelines 0.7.0';
+
+    // The template's own decline hides it from the template and not from an addon changelog.
+    assert.deepEqual(selectEntries(entries, project, [{ title, reason: 'own' }]).declined, [{ title, reason: 'own' }]);
+    assert.equal(selectEntries(entries, { ...project, source }, [{ title, reason: 'own' }]).declined.length, 0);
+
+    // An addon's decline does not hide the template's entry of the same title.
+    const addonDecline = [{ title, reason: 'addon', source }];
+    assert.equal(selectEntries(entries, project, addonDecline).declined.length, 0);
+    assert.deepEqual(selectEntries(entries, { ...project, source }, addonDecline).declined, [{ title, reason: 'addon' }]);
+
+    // The source survives a rewrite, and the same title under another source is a new decline.
+    assert.deepEqual(parseDeclined({ declined: addonDecline }), addonDecline);
+    assert.throws(() => parseDeclined({ declined: [{ title, reason: 'x', source: ' ' }] }), /"source"/);
+    const updated = updatedRecord({ variant: 'v', commit: 'c', declined: [{ title, reason: 'own' }] }, { commit: null, declined: [...addonDecline, { title, reason: 'again' }] });
+    assert.deepEqual(updated.declined, [{ title, reason: 'own' }, { title, reason: 'addon', source }]);
+});

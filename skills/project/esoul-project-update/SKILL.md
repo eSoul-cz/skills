@@ -70,7 +70,7 @@ External addons: for each `addons` item with a `source`, apply the entries of th
 
 ## 5. Record
 
-Write the plan (`{base, head, entries:[{title, commit, status}], declined:[{title, reason}], addons:[{name, base, head, entries}]}`; `entries` oldest first and without the entries declined in this run, `declined` only the titles declined in this run, `head` = `git -C "$AT" rev-parse origin/HEAD`; `addons` one item per external addon with the same `base`, `head` and `entries` of its own changelog, omitted without one) and run:
+Write the plan (`{base, head, entries:[{title, commit, status}], declined:[{title, reason, source?}], addons:[{name, base, head, entries}]}`; `entries` oldest first and without the entries declined in this run, `declined` only the titles declined in this run (`source` only on an external addon's entry, [apply.md](references/apply.md) › External addons), `head` = `git -C "$AT" rev-parse origin/HEAD`; `addons` one item per external addon with the same `base`, `head` and `entries` of its own changelog, omitted without one) and run:
 
 ```bash
 node "$SKILL_DIR/scripts/changelog.mjs" record "$TMP/plan.json" --template "$PROJECT/.esoul/template.json"

@@ -136,11 +136,15 @@ function notApplicableReason(entry, project) {
  * the user, so nothing is dropped silently. `order` lists every entry, oldest first, with its
  * kind: the agent needs the commit of each one to compute the deltas.
  *
- * @param {{title: string, reason: string}[]} declined
+ * A declined item belongs to one changelog: the one of its `source` (an external addon's git URL),
+ * or the template's when it has none. `project.source` names the changelog being selected (absent
+ * for the template), so an addon entry titled like a declined template entry stays offered.
+ *
+ * @param {{title: string, reason: string, source?: string}[]} declined
  * @returns {{selected: object[], notApplicable: {title: string, reason: string}[], declined: {title: string, reason: string}[], order: {title: string, kind: string}[]}}
  */
 export function selectEntries(entries, project, declined = []) {
-    const declinedReasons = new Map(declined.map((item) => [item.title, item.reason]));
+    const declinedReasons = new Map(declined.filter((item) => item.source === project.source).map((item) => [item.title, item.reason]));
     const selected = [];
     const notApplicable = [];
     const skippedOnPurpose = [];
@@ -185,9 +189,11 @@ export function variantLayers(variantJson) {
 
 /**
  * The `declined` list of a parsed .esoul/template.json: `[{title, reason}]`, empty when the key is
- * absent. An item MAY carry `files` (paths or folders with a trailing `/`): a group of files an
- * adoption without a recorded commit declined; such an item matches no changelog title. A malformed
- * list throws, so a hand edit that would silently re-offer entries is caught.
+ * absent. An item MAY carry `source` (the git URL of an external addon whose changelog entry it
+ * declines; without it the item declines a template entry) or `files` (paths or folders with a
+ * trailing `/`): a group of files an adoption without a recorded commit declined; such an item
+ * matches no changelog title. A malformed list throws, so a hand edit that would silently re-offer
+ * entries is caught.
  */
 export function parseDeclined(record) {
     const list = record?.declined ?? [];
@@ -200,11 +206,19 @@ export function parseDeclined(record) {
                 throw new Error(`.esoul/template.json: every "declined" item needs a non-empty "${key}": ${JSON.stringify(item)}`);
             }
         }
+        if (item.source !== undefined && (typeof item.source !== 'string' || item.source.trim() === '')) {
+            throw new Error(`.esoul/template.json: "source" of a "declined" item must be a non-empty string: ${JSON.stringify(item)}`);
+        }
         if (item.files !== undefined && !(Array.isArray(item.files) && item.files.length > 0 && item.files.every((file) => typeof file === 'string' && file.trim() !== ''))) {
             throw new Error(`.esoul/template.json: "files" of a "declined" item must be a non-empty list of paths: ${JSON.stringify(item)}`);
         }
     }
-    return list.map(({ title, reason, files }) => (files === undefined ? { title, reason } : { title, reason, files }));
+    return list.map(({ title, reason, source, files }) => ({
+        title,
+        reason,
+        ...(source === undefined ? {} : { source }),
+        ...(files === undefined ? {} : { files }),
+    }));
 }
 
 /**
@@ -214,7 +228,7 @@ export function parseDeclined(record) {
  * absent. A malformed list throws, so a hand edit that would hide an addon from the update is caught.
  */
 export function parseAddons(record) {
-    const list = record?.addons ?? [];
+    const list = record?.addons === undefined ? [] : record.addons;
     if (!Array.isArray(list)) {
         throw new Error('.esoul/template.json: "addons" must be a list of {"name"} or {"name", "source", "commit"}.');
     }
@@ -276,7 +290,7 @@ export function unlistedChanges({ head, delta }) {
  */
 export function updatedRecord(record, { commit, declined = [], addons = {} }) {
     const known = parseDeclined(record);
-    const added = declined.filter((item) => !known.some((existing) => existing.title === item.title));
+    const added = declined.filter((item) => !known.some((existing) => existing.title === item.title && existing.source === item.source));
     const updated = {
         ...record,
         ...(commit === null || commit === undefined ? {} : { commit }),
@@ -291,7 +305,7 @@ export function updatedRecord(record, { commit, declined = [], addons = {} }) {
                 throw new Error(`Addon "${name}" is not an external addon of .esoul/template.json (no "source"), so it has no commit to move.`);
             }
         }
-        updated.addons = listed.map((item) => (addons[item.name] === undefined || addons[item.name] === null ? item : { ...item, commit: addons[item.name] }));
+        updated.addons = listed.map((item) => (Object.hasOwn(addons, item.name) && addons[item.name] !== undefined && addons[item.name] !== null ? { ...item, commit: addons[item.name] } : item));
     }
     return updated;
 }
@@ -339,20 +353,22 @@ export function recordedCommit({ base = null, head, entries }) {
 const usage = `Usage:
   node changelog.mjs select --head CHANGELOG.md [--base OLD_CHANGELOG.md]
         --variant NAME (--layers a,b,c | --variant-file variants/NAME.json) [--template .esoul/template.json]
+        [--source ADDON_GIT_URL]
       Entries added after --base (all when omitted) that concern the project, oldest first, plus
       the declined ones (the "declined" list of --template), the not applicable ones with their
       reason, and "order": every added entry, oldest first, with its kind. An entry whose Affects
       names an addon (addon x / layers ...) is selected only when the "addons" of --template list x.
       For an external addon pass its own CHANGELOG.md as --head (and the one at its recorded
-      commit as --base). JSON on stdout.
+      commit as --base) and its "source" as --source: only the declined items with that "source"
+      apply to it, and without --source only the ones with none (the template's). JSON on stdout.
   node changelog.mjs unlisted --commit SHA --delta NAME_STATUS.txt
       NAME_STATUS.txt: git diff --name-status -M <state of the newest entry> <state of head> in the
       template clone. Prints {"entry": null} or {"entry": {title, commit, files}}.
   node changelog.mjs record PLAN.json [--template .esoul/template.json]
       PLAN.json: {"base": sha|null, "head": sha, "entries": [{"title", "commit", "status"}],
-      "declined": [{"title", "reason"}], "addons": [{"name", "base", "head", "entries": [...]}]}
+      "declined": [{"title", "reason", "source"?}], "addons": [{"name", "base", "head", "entries": [...]}]}
       with entries oldest first and status applied | not-applicable | skipped | conflict;
-      "declined" holds the titles declined in this run; "addons" holds, per external addon, its
+      "declined" holds the titles declined in this run (an external addon's entry carries that addon's "source"); "addons" holds, per external addon, its
       own base/head/entries of the addon's changelog (same rules as the top level). Prints
       {"commit", "reason", "reoffered", "addons": {name: {commit, reason, reoffered}}}; with
       --template the file is rewritten with the new commit, the extended declined list and the new
@@ -373,6 +389,7 @@ function main(argv) {
             template: { type: 'string' },
             delta: { type: 'string' },
             commit: { type: 'string' },
+            source: { type: 'string' },
         },
     });
 
@@ -385,7 +402,7 @@ function main(argv) {
         const layers = values.layers ? values.layers.split(',').map((name) => name.trim()) : variantLayers(readFileSync(values['variant-file'], 'utf8'));
         const record = values.template ? JSON.parse(readFileSync(values.template, 'utf8')) : {};
         const addons = parseAddons(record).map((item) => item.name);
-        return selectEntries(applyOrder(entries), { variant: values.variant, layers, addons }, parseDeclined(record));
+        return selectEntries(applyOrder(entries), { variant: values.variant, layers, addons, source: values.source }, parseDeclined(record));
     }
     if (command === 'unlisted' && values.commit && values.delta) {
         return { entry: unlistedChanges({ head: values.commit, delta: readFileSync(values.delta, 'utf8') }) };

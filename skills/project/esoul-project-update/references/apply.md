@@ -67,7 +67,7 @@ git -C "$AD" cat-file -e "$ACOMMIT^{commit}"              # fails: mistyped or r
 
 An item without `commit` (a source that was not a git checkout), or a source that cannot be cloned, is not guessed: ask the user and leave the item as it is.
 
-1. **Select** as `SKILL.md` step 3, with `git -C "$AD" show "$ACOMMIT:CHANGELOG.md"` as the base, `$AD/CHANGELOG.md` as the head and the same variant and `--template`. The commit `a_i` of each entry comes from `git -C "$AD" log --reverse --format=%H -S"<title>" -- CHANGELOG.md | head -1`; `a_0` is `$ACOMMIT`. Show the lists to the user as for the template.
+1. **Select** as `SKILL.md` step 3, with `git -C "$AD" show "$ACOMMIT:CHANGELOG.md"` as the base, `$AD/CHANGELOG.md` as the head, the same variant and `--template`, and `--source "<source>"` (the addon's `source` as recorded). A `declined` item is matched by source and title: with `--source` only the items carrying that `source` apply, without it only the items with none (the template's, so records from before addons stay valid). An addon entry titled like a declined template entry is therefore still offered; an entry the user declines here goes into the plan's `declined` with `"source": "<source>"`. The commit `a_i` of each entry comes from `git -C "$AD" log --reverse --format=%H -S"<title>" -- CHANGELOG.md | head -1`; `a_0` is `$ACOMMIT`. Show the lists to the user as for the template.
 2. **Delta.** The addon has no published build, so the delta of an entry is the difference the addon makes to the plain variant between two of its commits. Build each state on a copy of `$TV` (the variant at `main`, with its `.esoul/template.json`):
 
    ```bash
