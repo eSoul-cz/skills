@@ -4,6 +4,14 @@ All notable changes to `eSoul-cz/skills` are recorded here. The format follows [
 
 ## Unreleased
 
+### Added
+
+- `esoul-project-update`: template addons (ADR-0005, `eSoul-cz/esoul-infrastructure`). `scripts/changelog.mjs` parses ``addon `x` `` groups of `Affects:` (`affects.addons`) and selects such an entry only for a project whose `.esoul/template.json` `addons` lists `x` (the layers named in that group never select it; otherwise it is `notApplicable` with that reason); `parseAddons` validates the record, and `record` takes an optional `addons` list in the plan and moves the `commit` of each external addon. The new `references/addon.md` is the "take an addon" flow around `bin/templates addon:apply` (a trial in a copy, the template update first when the command warns or refuses a missing slot, `kept (differs)` files, the printed `steps`, one PR); `references/apply.md` › External addons applies the entries of an external addon's `CHANGELOG.md` from its recorded `commit`; `references/adopt.md` says an adopted project takes addons only after its first template update. The description names addons.
+- `esoul-project-update` › `references/setup.md` §3 and `SKILL.md`: `esoul-guidelines update <source>` for every guideline source of the project (and, in the template update, for the source that shares an external addon's URL); the printed changelog lines go into the PR and are reconciled like a new package version.
+- `esoul-project-lifecycle`: `references/bootstrap.md` takes `addon:apply` for each addon the plan calls for after `composer create-project`, and step 5 adds the client's private guideline source (`esoul-guidelines source:add`), recorded in `CONTEXT.md` › Sources of truth; the stack profiles list their addons (`pulse` for the Laravel variants and the `astro-cms` root; none for LSR, Lunar, Astro-only). `scripts/conformance.mjs` and `references/audit.md` check the `addons` record shape (`addons-record`), every `@esoul-addon <name>` marker against the record (`addon-marker`), `.esoul/guidelines/<source>/` for every configured source (`guideline-source-copy`) and a source outside eSoul-cz that no ADR names (`guideline-source-adr`, warning).
+- `esoul-guidelines`: documents guideline sources (ADR-0006): `source:add`, `update`, prefixed layer ids and exception rules, `.esoul/guidelines/` never edited by hand, a source as the third place for project-specific rules (rules shared by several projects of one client or product), and that a source replaces an eSoul rule without an exception but the PR names it.
+- Tests: addon groups, selection by the record, `parseAddons` and the external addon `commit` in the record (`changelog.test.mjs`); the addon record, markers, source copies and third-party sources (`conformance.test.mjs`).
+
 ## 0.27.5 - 2026-11-26
 
 Patch release of the skills; the npm helper `@esoul-cz/skills` stays at 0.2.3 (no change to the helper). The repository is rendered with `esoul-cz/guidelines` 0.6.1.
