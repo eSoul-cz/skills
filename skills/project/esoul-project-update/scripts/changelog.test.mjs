@@ -10,6 +10,7 @@ import {
     affectsProject,
     applyOrder,
     entriesAddedAfter,
+    parseAddons,
     parseChangelog,
     parseDeclined,
     recordedCommit,
@@ -374,4 +375,139 @@ test('the CLI honours the declined list, reports unlisted changes and rewrites t
 
     writeFileSync(template, '{"variant": "lsr-inertia", "commit": "c0", "declined": [{"title": "A"}]}');
     assert.equal(run('select', '--head', join(dir, 'head.md'), '--variant', 'lsr-inertia', '--layers', 'common', '--template', template).status, 2);
+});
+
+// Addon entries (ADR-0005): the form of the changelog of app-templates for an addon, and of an external addon repository.
+const ADDON_CHANGELOG = `# Changelog
+
+## Unreleased
+
+### 2026-11-28: Pulse samples every minute
+
+Affects: addon \`pulse\` / layers \`addons/pulse/core\`, \`addons/pulse/filament\` (\`config/pulse.php\`).
+
+The sample interval is 60 seconds.
+
+Migration: none.
+
+### 2026-11-28: The Laravel base adds a \`providers\` slot
+
+Affects: \`laravel-inertia\`, \`laravel-filament\` / layer \`laravel/base\` (\`bootstrap/providers.php\`); addon \`pulse\` / layers \`addons/pulse/core\`.
+
+Migration: none.
+
+### 2026-11-28: Pulse nginx location
+
+Affects: addon \`pulse\` / layers \`addons/pulse/core\`; \`astro-cms\` / layer \`astro-cms/root\`.
+
+Migration: none.
+
+### 2026-11-28: Render guidelines 0.7.0
+
+Affects: every variant / every layer that renders the guidelines.
+
+Migration: run \`esoul-guidelines sync\`.
+`;
+
+test('parses ``addon `x` `` groups into affects.addons and keeps their layers out of affects.layers', () => {
+    const entries = parseChangelog(ADDON_CHANGELOG);
+    const pulse = byTitle(entries, 'samples every minute').affects;
+    assert.deepEqual(pulse.addons, ['pulse']);
+    assert.deepEqual(pulse.layers, []);
+    assert.deepEqual(pulse.variants, []);
+    assert.equal(pulse.all, false);
+
+    const mixed = byTitle(entries, 'providers').affects;
+    assert.deepEqual(mixed.variants, ['laravel-inertia', 'laravel-filament']);
+    assert.deepEqual(mixed.layers, ['laravel/base']);
+    assert.deepEqual(mixed.addons, ['pulse']);
+
+    assert.deepEqual(byTitle(parseChangelog(CHANGELOG), 'Money').affects.addons, []);
+});
+
+test('an addon entry is selected only for a project whose record lists the addon', () => {
+    const entries = parseChangelog(ADDON_CHANGELOG);
+    // The layers of the entry are layers of the project too: they still must not select it.
+    const withPulseLayers = { variant: 'laravel-inertia', layers: ['common', 'laravel/base', 'addons/pulse/core'] };
+
+    const plain = selectEntries(applyOrder(entries), withPulseLayers);
+    assert.deepEqual(plain.selected.map((entry) => entry.title), ['Render guidelines 0.7.0', 'The Laravel base adds a `providers` slot']);
+    const skipped = plain.notApplicable.map((item) => item.title).sort();
+    assert.deepEqual(skipped, ['Pulse nginx location', 'Pulse samples every minute']);
+    assert.match(plain.notApplicable.find((item) => item.title.includes('samples')).reason, /addon pulse, which the project does not list/);
+
+    const taken = selectEntries(applyOrder(entries), { ...withPulseLayers, addons: ['pulse'] });
+    assert.deepEqual(
+        taken.selected.map((entry) => entry.title),
+        ['Render guidelines 0.7.0', 'Pulse nginx location', 'The Laravel base adds a `providers` slot', 'Pulse samples every minute'],
+    );
+    assert.equal(taken.notApplicable.length, 0);
+
+    // Another addon of the project does not select it either, and an `astro-cms` project is selected by its variant alone.
+    assert.ok(!affectsProject(entries[0], { variant: 'laravel-inertia', layers: [], addons: ['acme-sso'] }));
+    assert.ok(affectsProject(entries[2], { variant: 'astro-cms', layers: [] }));
+});
+
+test('parseAddons accepts a missing key, in-repository and external entries and rejects the malformed ones', () => {
+    assert.deepEqual(parseAddons({}), []);
+    const record = { addons: [{ name: 'pulse' }, { name: 'acme-sso', source: 'git@github.com:acme/sso.git', commit: 'abc123' }, { name: 'local', source: '/tmp/local' }] };
+    assert.deepEqual(parseAddons(record), record.addons);
+
+    for (const addons of [
+        'pulse',
+        ['pulse'],
+        [{}],
+        [{ name: 'Pulse' }],
+        [{ name: 'pulse' }, { name: 'pulse' }],
+        [{ name: 'pulse', commit: 'abc123' }],
+        [{ name: 'pulse', source: '' }],
+        [{ name: 'pulse', source: 'x', commit: 7 }],
+        [{ name: 'pulse', version: '1' }],
+    ]) {
+        assert.throws(() => parseAddons({ addons }), /template\.json/, JSON.stringify(addons));
+    }
+});
+
+test('updatedRecord moves the commit of an external addon only and keeps the order of the keys', () => {
+    const record = { variant: 'laravel-cms', commit: 'c0', declined: [], addons: [{ name: 'pulse' }, { name: 'acme-sso', source: 'git@github.com:acme/sso.git', commit: 'a0' }] };
+    const updated = updatedRecord(record, { commit: 'h9', addons: { 'acme-sso': 'a9' } });
+    assert.deepEqual(updated.addons, [{ name: 'pulse' }, { name: 'acme-sso', source: 'git@github.com:acme/sso.git', commit: 'a9' }]);
+    assert.equal(updated.commit, 'h9');
+    assert.deepEqual(Object.keys(updated), ['variant', 'commit', 'declined', 'addons']);
+
+    assert.throws(() => updatedRecord(record, { addons: { pulse: 'x' } }), /not an external addon/);
+    assert.throws(() => updatedRecord(record, { addons: { missing: 'x' } }), /not an external addon/);
+    assert.deepEqual(updatedRecord(record, { commit: 'h9', addons: { 'acme-sso': null } }).addons, record.addons);
+    assert.equal('addons' in updatedRecord({ variant: 'v', commit: 'c', declined: [] }, { commit: 'h' }), false);
+});
+
+test('the CLI selects addon entries by the record and records the commit of an external addon', () => {
+    const script = fileURLToPath(new URL('./changelog.mjs', import.meta.url));
+    const dir = mkdtempSync(join(tmpdir(), 'changelog-'));
+    const run = (...args) => spawnSync(process.execPath, [script, ...args], { encoding: 'utf8' });
+    writeFileSync(join(dir, 'head.md'), ADDON_CHANGELOG);
+    const template = join(dir, 'template.json');
+    const write = (record) => writeFileSync(template, `${JSON.stringify(record, null, 4)}\n`);
+    const select = () => JSON.parse(run('select', '--head', join(dir, 'head.md'), '--variant', 'laravel-inertia', '--layers', 'common,laravel/base', '--template', template).stdout);
+
+    write({ variant: 'laravel-inertia', commit: 'c0', declined: [] });
+    assert.deepEqual(select().selected.map((entry) => entry.title), ['Render guidelines 0.7.0', 'The Laravel base adds a `providers` slot']);
+
+    const external = { name: 'acme-sso', source: 'git@github.com:acme/sso.git', commit: 'a0' };
+    write({ variant: 'laravel-inertia', commit: 'c0', declined: [], addons: [{ name: 'pulse' }, external] });
+    assert.equal(select().selected.length, 4);
+
+    writeFileSync(join(dir, 'plan.json'), JSON.stringify({
+        base: 'c0',
+        head: 'h9',
+        entries: plan(['applied']),
+        addons: [{ name: 'acme-sso', base: 'a0', head: 'a9', entries: [{ title: 'Token lifetime', commit: 'a5', status: 'applied' }, { title: 'New guard', commit: 'a7', status: 'skipped' }] }],
+    }));
+    const recorded = run('record', join(dir, 'plan.json'), '--template', template);
+    assert.equal(recorded.status, 0, recorded.stderr);
+    assert.equal(JSON.parse(recorded.stdout).addons['acme-sso'].commit, 'a5');
+    assert.deepEqual(JSON.parse(readFileSync(template, 'utf8')).addons, [{ name: 'pulse' }, { ...external, commit: 'a5' }]);
+
+    write({ variant: 'laravel-inertia', commit: 'c0', declined: [], addons: [{ name: 'pulse' }, { name: 'pulse' }] });
+    assert.equal(run('select', '--head', join(dir, 'head.md'), '--variant', 'laravel-inertia', '--layers', 'common', '--template', template).status, 2);
 });

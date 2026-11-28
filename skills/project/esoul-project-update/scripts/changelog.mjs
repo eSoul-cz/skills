@@ -10,14 +10,18 @@ const HEADING = /^#{2,3}\s+(\d{4}-\d{2}-\d{2}):\s+(.+?)\s*$/;
 const FENCE = /^\s*(```|~~~)/;
 const STOPS = new Set(['skipped', 'conflict']);
 const STATUSES = new Set(['applied', 'not-applicable', 'skipped', 'conflict']);
+const ADDON_NAME = /^[a-z0-9-]+$/;
 
 /**
  * Parse a CHANGELOG.md into entries in file order (newest first).
  *
- * Entry: {date, title, heading, affects: {raw, all, variants, layers}, migration, body}
+ * Entry: {date, title, heading, affects: {raw, all, variants, layers, addons}, migration, body}
  * - `body` is the whole text under the heading, `migration` the text after `Migration:`.
  * - `affects.variants` and `affects.layers` are the backticked names outside parentheses (the
  *   parentheses hold files); `all` is true for "every/all variants".
+ * - `affects.addons` are the names of an ``addon `x` `` group. The layers after the slash of such
+ *   a group (``addon `pulse` / layers `addons/pulse/core` ``) belong to the addon and are not part
+ *   of `affects.layers`: they never make the entry apply to a project without the addon.
  *
  * @param {string} text
  */
@@ -52,7 +56,7 @@ export function parseChangelog(text) {
 function parseAffects(lines) {
     const start = lines.findIndex((line) => /^Affects:/.test(line));
     if (start === -1) {
-        return { raw: '', all: false, variants: [], layers: [] };
+        return { raw: '', all: false, variants: [], layers: [], addons: [] };
     }
     const parts = [lines[start].replace(/^Affects:\s*/, '')];
     for (const line of lines.slice(start + 1)) {
@@ -69,11 +73,13 @@ function parseAffects(lines) {
         plain = plain.replace(/\([^()]*\)/g, ' ');
     }
 
-    const result = { raw, all: false, variants: [], layers: [] };
+    const result = { raw, all: false, variants: [], layers: [], addons: [] };
     for (const group of plain.split(';')) {
         const [left, ...rest] = group.split(/\s\/\s/);
         const names = (part) => [...part.matchAll(/`([^`]+)`/g)].map((match) => match[1]);
-        if (rest.length > 0) {
+        if (/^\s*addons?\b/i.test(left)) {
+            result.addons.push(...names(left));
+        } else if (rest.length > 0) {
             result.variants.push(...names(left));
             result.layers.push(...names(rest.join(' / ')));
         } else if (/^\s*layers?\b/i.test(left)) {
@@ -85,6 +91,7 @@ function parseAffects(lines) {
     }
     result.variants = [...new Set(result.variants)];
     result.layers = [...new Set(result.layers)];
+    result.addons = [...new Set(result.addons)];
     return result;
 }
 
@@ -98,14 +105,29 @@ function parseMigration(lines) {
 
 /**
  * Whether an entry concerns a project: its `Affects:` names the variant or one of its layers,
- * or says "every variant". A superset on purpose: the agent confirms against the entry text.
+ * says "every variant", or names an addon the project's record lists (`addons`: the names). A
+ * superset on purpose: the agent confirms against the entry text.
  *
  * @param {ReturnType<typeof parseChangelog>[number]} entry
- * @param {{variant: string, layers: string[]}} project
+ * @param {{variant: string, layers: string[], addons?: string[]}} project
  */
-export function affectsProject(entry, { variant, layers }) {
-    const { all, variants, layers: named } = entry.affects;
-    return all || variants.includes(variant) || named.some((layer) => layers.includes(layer));
+export function affectsProject(entry, { variant, layers, addons = [] }) {
+    const { all, variants, layers: named, addons: namedAddons } = entry.affects;
+    return all
+        || variants.includes(variant)
+        || named.some((layer) => layers.includes(layer))
+        || namedAddons.some((addon) => addons.includes(addon));
+}
+
+function notApplicableReason(entry, project) {
+    if (entry.affects.raw === '') {
+        return 'no Affects line';
+    }
+    const { variants, layers, addons } = entry.affects;
+    if (addons.length > 0 && variants.length === 0 && layers.length === 0 && !entry.affects.all) {
+        return `Affects names addon ${addons.join(', ')}, which the project does not list: ${entry.affects.raw}`;
+    }
+    return `Affects names neither ${project.variant}, its layers nor an addon of the project: ${entry.affects.raw}`;
 }
 
 /**
@@ -133,9 +155,7 @@ export function selectEntries(entries, project, declined = []) {
         } else {
             notApplicable.push({
                 title: entry.title,
-                reason: entry.affects.raw === ''
-                    ? 'no Affects line'
-                    : `Affects names neither ${project.variant} nor its layers: ${entry.affects.raw}`,
+                reason: notApplicableReason(entry, project),
             });
             order.push({ title: entry.title, kind: 'not-applicable' });
         }
@@ -188,6 +208,45 @@ export function parseDeclined(record) {
 }
 
 /**
+ * The `addons` list of a parsed .esoul/template.json (ADR-0005): `[{name}]` for an addon of
+ * app-templates (covered by the top-level `commit`) or `[{name, source, commit}]` for an external
+ * one (`commit` is omitted when the source is a directory without git). Empty when the key is
+ * absent. A malformed list throws, so a hand edit that would hide an addon from the update is caught.
+ */
+export function parseAddons(record) {
+    const list = record?.addons ?? [];
+    if (!Array.isArray(list)) {
+        throw new Error('.esoul/template.json: "addons" must be a list of {"name"} or {"name", "source", "commit"}.');
+    }
+    const seen = new Set();
+    for (const item of list) {
+        if (item === null || typeof item !== 'object' || Array.isArray(item)) {
+            throw new Error(`.esoul/template.json: every "addons" item must be an object: ${JSON.stringify(item)}`);
+        }
+        if (typeof item.name !== 'string' || !ADDON_NAME.test(item.name)) {
+            throw new Error(`.esoul/template.json: every "addons" item needs a "name" of lowercase letters, digits and "-": ${JSON.stringify(item)}`);
+        }
+        if (seen.has(item.name)) {
+            throw new Error(`.esoul/template.json: addon "${item.name}" is listed twice.`);
+        }
+        seen.add(item.name);
+        const unknown = Object.keys(item).filter((key) => !['name', 'source', 'commit'].includes(key));
+        if (unknown.length > 0) {
+            throw new Error(`.esoul/template.json: unknown key ${unknown.join(', ')} in the "addons" item "${item.name}".`);
+        }
+        for (const key of ['source', 'commit']) {
+            if (item[key] !== undefined && (typeof item[key] !== 'string' || item[key].trim() === '')) {
+                throw new Error(`.esoul/template.json: "${key}" of the "addons" item "${item.name}" must be a non-empty string.`);
+            }
+        }
+        if (item.commit !== undefined && item.source === undefined) {
+            throw new Error(`.esoul/template.json: the "addons" item "${item.name}" has a "commit" but no "source"; an addon of app-templates is covered by the top-level "commit".`);
+        }
+    }
+    return list.map((item) => ({ ...item }));
+}
+
+/**
  * The "unlisted changes" entry: changes to the variant after the newest changelog entry. `delta`
  * is the output of `git diff --name-status -M <state of that entry> <state of head>` in the
  * template clone; empty means nothing is unlisted and the result is null.
@@ -210,16 +269,31 @@ export function unlistedChanges({ head, delta }) {
 
 /**
  * The new content of .esoul/template.json: the recorded `commit` replaced (kept when the run
- * recorded none) and the titles declined in this run added to `declined`. Other keys stay.
+ * recorded none), the titles declined in this run added to `declined` and the `commit` of each
+ * external addon in `addons` (`{name: commit}`) replaced. Other keys stay. An addon that the
+ * record does not list, or that has no `source` (an addon of app-templates has no commit of its
+ * own), throws.
  */
-export function updatedRecord(record, { commit, declined = [] }) {
+export function updatedRecord(record, { commit, declined = [], addons = {} }) {
     const known = parseDeclined(record);
     const added = declined.filter((item) => !known.some((existing) => existing.title === item.title));
-    return {
+    const updated = {
         ...record,
         ...(commit === null || commit === undefined ? {} : { commit }),
         declined: [...known, ...parseDeclined({ declined: added })],
     };
+    const moved = Object.entries(addons).filter(([, addonCommit]) => addonCommit !== null && addonCommit !== undefined);
+    if (moved.length > 0) {
+        const listed = parseAddons(record);
+        for (const [name] of moved) {
+            const item = listed.find((candidate) => candidate.name === name);
+            if (item === undefined || item.source === undefined) {
+                throw new Error(`Addon "${name}" is not an external addon of .esoul/template.json (no "source"), so it has no commit to move.`);
+            }
+        }
+        updated.addons = listed.map((item) => (addons[item.name] === undefined || addons[item.name] === null ? item : { ...item, commit: addons[item.name] }));
+    }
+    return updated;
 }
 
 /**
@@ -267,16 +341,22 @@ const usage = `Usage:
         --variant NAME (--layers a,b,c | --variant-file variants/NAME.json) [--template .esoul/template.json]
       Entries added after --base (all when omitted) that concern the project, oldest first, plus
       the declined ones (the "declined" list of --template), the not applicable ones with their
-      reason, and "order": every added entry, oldest first, with its kind. JSON on stdout.
+      reason, and "order": every added entry, oldest first, with its kind. An entry whose Affects
+      names an addon (addon x / layers ...) is selected only when the "addons" of --template list x.
+      For an external addon pass its own CHANGELOG.md as --head (and the one at its recorded
+      commit as --base). JSON on stdout.
   node changelog.mjs unlisted --commit SHA --delta NAME_STATUS.txt
       NAME_STATUS.txt: git diff --name-status -M <state of the newest entry> <state of head> in the
       template clone. Prints {"entry": null} or {"entry": {title, commit, files}}.
   node changelog.mjs record PLAN.json [--template .esoul/template.json]
       PLAN.json: {"base": sha|null, "head": sha, "entries": [{"title", "commit", "status"}],
-      "declined": [{"title", "reason"}]} with entries oldest first and status applied |
-      not-applicable | skipped | conflict; "declined" holds the titles declined in this run.
-      Prints {"commit", "reason", "reoffered"}; with --template the file is rewritten with the
-      new commit and the extended declined list.
+      "declined": [{"title", "reason"}], "addons": [{"name", "base", "head", "entries": [...]}]}
+      with entries oldest first and status applied | not-applicable | skipped | conflict;
+      "declined" holds the titles declined in this run; "addons" holds, per external addon, its
+      own base/head/entries of the addon's changelog (same rules as the top level). Prints
+      {"commit", "reason", "reoffered", "addons": {name: {commit, reason, reoffered}}}; with
+      --template the file is rewritten with the new commit, the extended declined list and the new
+      "commit" of each external addon.
 `;
 
 function main(argv) {
@@ -303,8 +383,9 @@ function main(argv) {
         const head = readFileSync(values.head, 'utf8');
         const entries = values.base ? entriesAddedAfter(readFileSync(values.base, 'utf8'), head) : parseChangelog(head);
         const layers = values.layers ? values.layers.split(',').map((name) => name.trim()) : variantLayers(readFileSync(values['variant-file'], 'utf8'));
-        const declined = values.template ? parseDeclined(JSON.parse(readFileSync(values.template, 'utf8'))) : [];
-        return selectEntries(applyOrder(entries), { variant: values.variant, layers }, declined);
+        const record = values.template ? JSON.parse(readFileSync(values.template, 'utf8')) : {};
+        const addons = parseAddons(record).map((item) => item.name);
+        return selectEntries(applyOrder(entries), { variant: values.variant, layers, addons }, parseDeclined(record));
     }
     if (command === 'unlisted' && values.commit && values.delta) {
         return { entry: unlistedChanges({ head: values.commit, delta: readFileSync(values.delta, 'utf8') }) };
@@ -312,9 +393,14 @@ function main(argv) {
     if (command === 'record' && positionals.length === 1) {
         const plan = JSON.parse(readFileSync(positionals[0], 'utf8'));
         const result = recordedCommit(plan);
+        const addons = Object.fromEntries((plan.addons ?? []).map((addon) => [addon.name, recordedCommit(addon)]));
+        if (plan.addons !== undefined) {
+            result.addons = addons;
+        }
         if (values.template) {
             const record = JSON.parse(readFileSync(values.template, 'utf8'));
-            const updated = updatedRecord(record, { commit: result.commit, declined: plan.declined ?? [] });
+            const moved = Object.fromEntries(Object.entries(addons).map(([name, outcome]) => [name, outcome.commit]));
+            const updated = updatedRecord(record, { commit: result.commit, declined: plan.declined ?? [], addons: moved });
             writeFileSync(values.template, `${JSON.stringify(updated, null, 4)}\n`);
         }
         return result;
