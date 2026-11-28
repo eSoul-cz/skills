@@ -10,6 +10,10 @@ Projects created before the record existed (before 2026-11-18 in the template ch
 3. **Write** `.esoul/template.json` as `{"variant": "<variant>", "commit": "<sha>", "declined": []}` (`null` without quotes for the unknown commit), four-space JSON with a trailing newline, and commit it as `:wrench: [template] Record the template this project came from` (the project's commit standard applies). An old record with `version` and no `commit` is replaced by this form.
 4. Say in the PR description that the file was added by this update as a retrofit action (one sentence), with the commit chosen and why.
 
+## Addons
+
+An adoption writes no `addons` key, whatever the project already contains. A project adopted this way takes an addon only after its first template update ([addon.md](addon.md) refuses to start before it): `addon:apply` warns on a commit it cannot place and refuses a project that lacks a slot, and the update brings the slot lines. Files the project made itself for an addon are not recorded as the addon; taking it later keeps them and reports them as `kept (differs)`.
+
 ## `commit: null`
 
 There is no base state and no entry list to select. The update becomes a comparison with the latest template:

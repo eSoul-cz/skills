@@ -55,6 +55,36 @@ Guidelines versions: an entry that renders a newer `esoul-cz/guidelines` (its ti
 
 One commit per entry in the developer's commit standard (the recommended Gitmoji format when the developer has none; `gitmoji-commit` writes it when installed): subject `:arrow_up: [template] <entry title>`, body one line per conflict or unfinished migration action. Stage only files this entry touched. An entry with nothing to change makes no commit. The regenerated guidelines and lock output of a "Render guidelines" entry is a second, mechanical commit of its own (`:arrow_up: [guidelines] Render guidelines <x.y.z>`), so the entry's commit stays reviewable and the PR stays within the size rule of `workflow.md` › Pull requests, which excludes mechanical commits.
 
+## External addons
+
+An `addons` item with a `source` is an external addon: a repository with `addon.json`, `layers/` and a `CHANGELOG.md` in the format of app-templates. It is carried after the template entries, so it meets the current variant. Repeat the steps below for each one; `$AT` needs `composer install` once.
+
+```bash
+AD=$TMP/addon-<name>; ACOMMIT=<commit of the addons item>
+git clone <source> "$AD"                                  # runs with the developer's own git credentials
+git -C "$AD" cat-file -e "$ACOMMIT^{commit}"              # fails: mistyped or rewritten history; stop and ask the user
+```
+
+An item without `commit` (a source that was not a git checkout), or a source that cannot be cloned, is not guessed: ask the user and leave the item as it is.
+
+1. **Select** as `SKILL.md` step 3, with `git -C "$AD" show "$ACOMMIT:CHANGELOG.md"` as the base, `$AD/CHANGELOG.md` as the head and the same variant and `--template`. The commit `a_i` of each entry comes from `git -C "$AD" log --reverse --format=%H -S"<title>" -- CHANGELOG.md | head -1`; `a_0` is `$ACOMMIT`. Show the lists to the user as for the template.
+2. **Delta.** The addon has no published build, so the delta of an entry is the difference the addon makes to the plain variant between two of its commits. Build each state on a copy of `$TV` (the variant at `main`, with its `.esoul/template.json`):
+
+   ```bash
+   astate() { # <addon commit> -> prints the directory: the variant with the addon at that commit applied
+     git -C "$AD" checkout -q "$1"
+     rm -rf "$TMP/state-$1"; cp -R "$TV" "$TMP/state-$1"; rm -rf "$TMP/state-$1/.git"
+     (cd "$AT" && bin/templates addon:apply "$AD" "$TMP/state-$1" --no-install) >&2 && echo "$TMP/state-$1"
+   }
+   ```
+
+   The delta of entry `i` is `diff -ruN "$(astate a_{i-1})" "$(astate a_i)"`, ignoring `.esoul/template.json`; keeping the same `$AD` path makes the `@addon` value equal in both states. `addon:apply` refusing a state (the addon does not declare the variant, a slot is missing) stops that addon: report the message and leave the item as it is.
+3. **Merge, migration, commit** as for a template entry (the two state directories play the part of `<from>` and `<to>`), commit subject `:arrow_up: [addon <name>] <entry title>`. The addon's `steps` that the new entry changes go under Deploy notes.
+4. **Unlisted changes** of the addon (its head after its newest entry) are offered the same way: the delta is `astate a_newest` to `astate` of `git -C "$AD" rev-parse origin/HEAD`.
+5. **Record**: one item of the plan's `addons` per addon, `{name, base: $ACOMMIT, head, entries}` with the statuses of this addon's entries; `record` moves only the `commit` of that item.
+
+When `esoul-guidelines.json` has a `sources` item whose `url` equals the addon's `source`, the addon is also a guideline source (ADR-0006): run `esoul-guidelines update <source>` after its entries and keep the printed changelog lines for the PR. The two pins stay independent.
+
 ## Statuses for `record`
 
 | Status | When |

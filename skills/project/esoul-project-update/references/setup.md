@@ -10,6 +10,7 @@ Not a retrofit (a project without the eSoul structure: `esoul-project-lifecycle`
 2. Measure and show the user the findings in one message:
    - **Skills:** `npx @esoul-cz/skills status`: installed skills with a retired name, `skills-lock.json` entries whose skill is gone or whose path moved, and the commands that fix them (`project init`, §2, does the project part itself). A project that never ran `project init` shows missing `core`, `dev` and `upstream-core`.
    - **Guidelines:** `package_version` in `esoul-guidelines.lock` against the latest release (`composer outdated esoul-cz/guidelines`; without Composer the PHAR or image tag of `esoul-guidelines` step 1), and the constraint in `composer.json`.
+   - **Guideline sources:** each item of `sources` in `esoul-guidelines.json` (client or product rules, `esoul-guidelines` › Guideline sources) against the head of its `ref`: `esoul-guidelines update --dry-run <source>` fetches into a temporary directory, writes nothing and shows what would move.
    - **Names in files:** the `git grep` that `npx @esoul-cz/skills retired` prints.
 
 Done when the old and the latest guidelines version, the stale skills and the files naming retired skills are listed.
@@ -26,10 +27,11 @@ Done when `esoul-skills status` reports no stale entry and `skills-lock.json` an
 
 1. On 0.x a caret constraint stops at the minor: `^0.3` never reaches 0.4. Raise it with `composer require --dev esoul-cz/guidelines:^<latest minor> -W` (a project without PHP raises the global one, `composer global require esoul-cz/guidelines:^<latest minor> -W`, or takes the newer PHAR or image and pins the version CI runs: `esoul-guidelines` › "Without PHP in the project" and step 4), then `esoul-guidelines sync --dry-run -vv`, read what would change, `esoul-guidelines sync`.
 2. Read the guidelines changelog between the old and the new `package_version` (`vendor/esoul-cz/guidelines/CHANGELOG.md`; otherwise the repository's). Note renamed headings, new rules and moved files, because the project's own files and skills cite headings.
-3. List the project's own files (below the managed block, project guideline files) that contradict a new rule. Reconcile them with `esoul-guidelines` step 5: a rule the code does not follow yet is a `**Target.**` block with its gap issue (`esoul-task-create`, approved preview); product code is not fixed here.
-4. Commit the regenerated `esoul-guidelines.json`, `esoul-guidelines.lock`, `docs/project_guidelines/` and `AGENTS.md` as their own mechanical commit; `esoul-guidelines check` exits 0.
+3. **Guideline sources.** For each item of `sources` in `esoul-guidelines.json`: `esoul-guidelines update <source>` (after step 1, because a source names the installer versions it needs). It moves the pin in `esoul-guidelines.lock` to the head of the source's `ref`, re-copies `.esoul/guidelines/<source>/`, re-renders and prints the lines the source's `CHANGELOG.md` gained. A source with no new commit changes nothing. Keep the printed lines for the PR and read them like the guidelines changelog of step 2: renamed headings, new rules, moved files, and a section the source now replaces in an eSoul file. An unreachable URL or ref and an `installer` constraint that excludes the installed version are errors that name the cause: fix the installer (step 1) or the credentials, never edit `.esoul/guidelines/` by hand.
+4. List the project's own files (below the managed block, project guideline files) that contradict a new rule of the package or of a source. Reconcile them with `esoul-guidelines` step 5: a rule the code does not follow yet is a `**Target.**` block with its gap issue (`esoul-task-create`, approved preview); product code is not fixed here.
+5. Commit the regenerated `esoul-guidelines.json`, `esoul-guidelines.lock`, `.esoul/guidelines/`, `docs/project_guidelines/` and `AGENTS.md` as their own mechanical commit; `esoul-guidelines check` exits 0.
 
-Done when `esoul-guidelines sync --dry-run` writes nothing, `check` exits 0 and the reconcile list is in the PR.
+Done when `esoul-guidelines sync --dry-run` writes nothing, `check` exits 0, every source is at the head of its `ref` (or the PR says why not), and the reconcile list, with the printed source changelog lines, is in the PR.
 
 ## 4. Retired names in project files
 
@@ -46,6 +48,6 @@ Commit as its own step. Done when the `git grep` finds only historical records.
 
 ## 5. Verify and open the PR
 
-Run the project's checks as `esoul-workflow` and `testing.md` define them. The PR (repository template; title in the commit standard, for example `:arrow_up: [setup] Update guidelines to <x.y.z> and the skills lock`) lists: guidelines version old → new and the changelog items that matter, the skills removed and added, the files whose names changed, the reconcile list with its gap issues, and `none` under Deploy notes unless the changelog names a deploy action. Finish with `esoul-review` Path B; the human owner merges.
+Run the project's checks as `esoul-workflow` and `testing.md` define them. The PR (repository template; title in the commit standard, for example `:arrow_up: [setup] Update guidelines to <x.y.z> and the skills lock`) lists: guidelines version old → new and the changelog items that matter, per guideline source the old → new commit and the changelog lines `update` printed (quoted), the skills removed and added, the files whose names changed, the reconcile list with its gap issues, and `none` under Deploy notes unless a changelog names a deploy action. Finish with `esoul-review` Path B; the human owner merges.
 
 Done when the PR carries those lists and the issue link.
