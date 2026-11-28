@@ -708,6 +708,19 @@ test('a guideline source copy that Git does not track counts as missing', () => 
     assert.match(noSourceJson[0].message, /`source\.json` that Git does not track/);
 });
 
+test('a tracked guideline source copy deleted from disk counts as missing', () => {
+    const sources = { acme: { url: 'git@github.com:eSoul-cz/acme-guidelines.git', ref: 'main' } };
+    const copy = { '.esoul/guidelines/acme/source.json': '{"name": "acme"}\n', '.esoul/guidelines/acme/package/sso/auth.md': '# Auth\n' };
+
+    const withoutDir = project(sourcesFiles(sources, copy));
+    rmSync(path.join(withoutDir, '.esoul/guidelines/acme'), { recursive: true });
+    assert.match(find(runConformance(withoutDir), 'guideline-source-copy')[0].message, /`\.esoul\/guidelines\/acme\/` is missing/);
+
+    const withoutManifest = project(sourcesFiles(sources, copy));
+    rmSync(path.join(withoutManifest, '.esoul/guidelines/acme/source.json'));
+    assert.match(find(runConformance(withoutManifest), 'guideline-source-copy')[0].message, /has no `source\.json`/);
+});
+
 test('a source outside eSoul-cz without an ADR that names it is a warning; an ADR clears it', () => {
     const copy = { '.esoul/guidelines/acme/source.json': '{"name": "acme"}\n' };
     const thirdParty = { acme: { url: 'git@github.com:acme/guidelines.git', ref: 'main' } };

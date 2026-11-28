@@ -290,6 +290,7 @@ export function unlistedChanges({ head, delta }) {
  */
 export function updatedRecord(record, { commit, declined = [], addons = {} }) {
     const known = parseDeclined(record);
+    const listed = parseAddons(record);
     const added = declined.filter((item) => !known.some((existing) => existing.title === item.title && existing.source === item.source));
     const updated = {
         ...record,
@@ -298,7 +299,6 @@ export function updatedRecord(record, { commit, declined = [], addons = {} }) {
     };
     const moved = Object.entries(addons).filter(([, addonCommit]) => addonCommit !== null && addonCommit !== undefined);
     if (moved.length > 0) {
-        const listed = parseAddons(record);
         for (const [name] of moved) {
             const item = listed.find((candidate) => candidate.name === name);
             if (item === undefined || item.source === undefined) {

@@ -479,6 +479,7 @@ test('updatedRecord moves the commit of an external addon only and keeps the ord
     assert.throws(() => updatedRecord(record, { addons: { missing: 'x' } }), /not an external addon/);
     assert.deepEqual(updatedRecord(record, { commit: 'h9', addons: { 'acme-sso': null } }).addons, record.addons);
     assert.equal('addons' in updatedRecord({ variant: 'v', commit: 'c', declined: [] }, { commit: 'h' }), false);
+    assert.throws(() => updatedRecord({ variant: 'v', commit: 'c', declined: [], addons: 'pulse' }, { commit: 'h' }), /template\.json/);
 });
 
 test('the CLI selects addon entries by the record and records the commit of an external addon', () => {

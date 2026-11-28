@@ -637,10 +637,10 @@ export function checkGuidelineSources(root, files, findings) {
     for (const [name, source] of Object.entries(sources)) {
         const copy = `.esoul/guidelines/${name}`;
         const onDisk = exists(root, copy) && statSync(path.join(root, copy)).isDirectory();
-        if (!files.some((file) => file.startsWith(`${copy}/`))) {
+        if (!onDisk || !files.some((file) => file.startsWith(`${copy}/`))) {
             const state = onDisk ? 'exists but Git tracks nothing in it (untracked or ignored), so a clean checkout lacks it' : 'is missing';
             findings.error('guideline-source-copy', `Guideline source \`${name}\` is configured but its committed copy \`${copy}/\` ${state}; run \`esoul-guidelines sync\` and commit it.`, 'esoul-guidelines.json');
-        } else if (!files.includes(`${copy}/source.json`)) {
+        } else if (!files.includes(`${copy}/source.json`) || !exists(root, `${copy}/source.json`)) {
             const state = exists(root, `${copy}/source.json`) ? 'has a `source.json` that Git does not track (untracked or ignored)' : 'has no `source.json`';
             findings.error('guideline-source-copy', `The copy \`${copy}/\` of guideline source \`${name}\` ${state}; run \`esoul-guidelines sync --force\` and commit it (the copy is never edited by hand).`, copy);
         }
