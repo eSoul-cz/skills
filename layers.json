@@ -169,6 +169,22 @@
             }
           ]
         },
+        "i18n": {
+          "description": "Text catalog and localization skills for projects with the i18n addon; the project guidelines (package/i18n) take precedence over the skills' LSR examples.",
+          "default": false,
+          "detect": [
+            "package/i18n"
+          ],
+          "sources": [
+            {
+              "repo": "Heroyt/lsr-skills",
+              "skills": [
+                "lsr-text-catalog",
+                "lsr-localization"
+              ]
+            }
+          ]
+        },
         "vue": {
           "default": false,
           "detect": [

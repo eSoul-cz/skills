@@ -64,8 +64,9 @@ Optional template capabilities, taken with `addon:apply` ([bootstrap.md](../boot
 | Addon | Variants | Adds |
 |---|---|---|
 | `pulse` | `laravel-inertia`, `laravel-filament`, `laravel-inertia-filament`, `laravel-cms` | Laravel Pulse: dashboard, `pulse:check` worker, `viewPulse` gate (a Filament page in the Filament variants) |
+| `i18n` | `laravel-inertia`, `laravel-inertia-filament`, `laravel-lunar` | Internationalisation on the LSR text catalog (`lang/locales.json`, gettext domains `laravel` and `catalog`), designed in ADR-0007 of esoul-infrastructure; arrives with app-templates |
 
-`laravel-lunar` has no addon. A CMS site takes Pulse's backend part here and its nginx part in the `astro-cms` root repository ([astro.md](astro.md)).
+`laravel-lunar` takes `i18n` (below) but not Pulse. A CMS site takes Pulse's backend part here and its nginx part in the `astro-cms` root repository ([astro.md](astro.md)).
 
 ## Development handover checklist
 

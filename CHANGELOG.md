@@ -4,6 +4,10 @@ All notable changes to `eSoul-cz/skills` are recorded here. The format follows [
 
 ## Unreleased
 
+### Added
+
+- `layers.json` › `upstream-core` group `i18n` (not default, detected by `package/i18n`): `lsr-text-catalog` and `lsr-localization`; guidelines take precedence over the skills' LSR examples. `esoul-project-lifecycle` stack profiles `laravel` and `lunar` list the `i18n` addon (ADR-0007 of esoul-infrastructure; arrives with app-templates).
+
 ### Changed
 
 - Pointers to guidelines 0.8.0: `esoul-guidelines` step 2 names the engine layer of a Laravel project (`package/mariadb` or `package/postgres`, detected from `DB_CONNECTION` in `.env.example`, added by hand when that says `sqlite`); the `esoul-project-lifecycle` Laravel stack profile lists it, says the template ships `package/mariadb`, and that the identifier test checks the engine's limit; `esoul-review` › `review-passes.md` points at the engine layer's Known pitfalls instead of restating the MariaDB traps; `esoul-uat` › `access.md` mentions demo accounts on an invented-data instance, whose passwords come from the stack's secrets. Reason: guidelines 0.8.0 moved the engine-specific rules into the engine layers and added the demo-account exception (`esoul-cz/guidelines#24`, `#30`).

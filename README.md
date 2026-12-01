@@ -64,6 +64,7 @@ Installed from their source, never copied into this repository: mattpocock's eng
 - `freeloio/freelo-cli`: `freelo`
 - `vercel-labs/skills`: `find-skills`
 - Group `lsr` (named explicitly, or by `project init` for `framework/lsr`): `Heroyt/lsr-skills`: 23 skills
+- Group `i18n` (named explicitly, or by `project init` for `package/i18n`): `Heroyt/lsr-skills`: `lsr-text-catalog`, `lsr-localization`
 - Group `vue` (named explicitly, or by `project init` for `package/inertia-vue`): `vuejs-ai/skills`: `vue-best-practices`, `vue-debug-guides`, `create-adaptable-composable`; `unovue/shadcn-vue`: `shadcn-vue`
 - Group `vue-options-api` (on request): `vuejs-ai/skills`: `vue-options-api-best-practices`
 - Group `laravel` (named explicitly, or by `project init` for `framework/laravel`): installed by Laravel Boost, not by the helper

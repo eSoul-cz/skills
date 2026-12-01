@@ -29,7 +29,7 @@ only the Lunar specifics.
 
 ## Addons
 
-None: no addon declares `laravel-lunar`. The list is `addons/` of app-templates (README › Addons).
+`i18n` (internationalisation on the LSR text catalog; ADR-0007 of esoul-infrastructure; arrives with app-templates). Pulse is not offered here. The list is `addons/` of app-templates (README › Addons).
 
 ## Development handover checklist
 
