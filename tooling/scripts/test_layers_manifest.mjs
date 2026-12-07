@@ -4,7 +4,7 @@ import { existsSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { test } from 'node:test';
-import { layerSources, loadManifest, validateManifest } from '../../lib/layers.mjs';
+import { groupsForGuidelineLayers, groupsForProjectFiles, layerSources, loadManifest, validateManifest } from '../../lib/layers.mjs';
 
 const root = fileURLToPath(new URL('../..', import.meta.url));
 const manifest = loadManifest(join(root, 'layers.json'));
@@ -28,6 +28,22 @@ test('layers.json is valid and every own skill is in exactly one layer', () => {
     const layersOnDisk = Object.keys(skillsOnDisk()).sort();
     const ownLayers = Object.entries(manifest.layers).filter(([, layer]) => layer.skills?.length).map(([id]) => id).sort();
     assert.deepEqual(layersOnDisk, ownLayers, 'skills/ holds one folder per layer with own skills');
+});
+
+test('the shadcn-vue skill is installed only for projects on the tailwind-shadcn addon', () => {
+    const sourceRepos = (group) => layerSources(manifest, 'upstream-core', { group }).map((source) => source.repo);
+    assert.ok(!sourceRepos('vue').includes('unovue/shadcn-vue'), 'the vue group no longer carries it');
+    assert.deepEqual(sourceRepos('shadcn-vue'), ['unovue/shadcn-vue']);
+    // A project with the guideline layer of the addon gets the skill; the kit's and the neutral Vue projects do not.
+    assert.ok(groupsForGuidelineLayers(manifest, ['package/inertia-vue', 'package/tailwind-shadcn']).includes('upstream-core:shadcn-vue'));
+    for (const layers of [['package/inertia-vue'], ['package/inertia-vue', 'package/design-system'], ['framework/lsr']]) {
+        assert.ok(!groupsForGuidelineLayers(manifest, layers).includes('upstream-core:shadcn-vue'), layers.join(', '));
+    }
+    assert.ok(groupsForGuidelineLayers(manifest, ['package/inertia-vue']).includes('upstream-core:vue'));
+    // A project without the layer in its guidelines still has components.json.
+    const byFile = (present) => groupsForProjectFiles(manifest, (file) => present.includes(file)).map((entry) => entry.arg);
+    assert.ok(byFile(['components.json']).includes('upstream-core:shadcn-vue'));
+    assert.ok(!byFile(['Jenkinsfile', 'package.json']).includes('upstream-core:shadcn-vue'));
 });
 
 test('the seven layers exist and upstream-core pins mattpocock/skills', () => {

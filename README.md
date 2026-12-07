@@ -40,7 +40,7 @@ Project setup and updates, UAT, task creation, data and import work, mockups, de
 - [`esoul-mockup-authoring`](skills/project/esoul-mockup-authoring/SKILL.md): Static mockup bundle for the eSoul mockups module: adapt a Pencil design or built HTML into a bundle, validate, preview locally, publish for client review, iterate on revision-bound feedback.
 - [`esoul-quality-gates`](skills/project/esoul-quality-gates/SKILL.md): Use to check the non-functional quality of a public website or the public part of an eSoul application at any time, not only before launch - Lighthouse and performance budgets, axe accessibility, link prefetch, security…
 - [`esoul-website-launch`](skills/project/esoul-website-launch/SKILL.md): Use when an eSoul public website, or an application with public pages, is about to go live, or when capturing the original-site and launched-site case-study snapshots (před and po).
-- [`esoul-design-system`](skills/project/esoul-design-system/SKILL.md): Use to build or change an eSoul frontend from a Pencil design on the `@esoul-cz/ui` kit: set up a project (addon, migration), read the design into the token inventory, `tokens.css` and component map, build pages…
+- [`esoul-design-system`](skills/project/esoul-design-system/SKILL.md): Use to build or change an eSoul frontend from a Pencil design on the `@esoul-cz/ui` kit: set up a project (a new project that has the kit, or the migration from the `tailwind-shadcn` addon), read the design into the…
 
 ### 4. `helpers` - Optional helpers and tools
 
@@ -66,7 +66,8 @@ Installed from their source, never copied into this repository: mattpocock's eng
 - `vercel-labs/skills`: `find-skills`
 - Group `lsr` (named explicitly, or by `project init` for `framework/lsr`): `Heroyt/lsr-skills`: 23 skills
 - Group `i18n` (named explicitly, or by `project init` for `package/i18n`): `Heroyt/lsr-skills`: `lsr-text-catalog`, `lsr-localization`
-- Group `vue` (named explicitly, or by `project init` for `package/inertia-vue`): `vuejs-ai/skills`: `vue-best-practices`, `vue-debug-guides`, `create-adaptable-composable`; `unovue/shadcn-vue`: `shadcn-vue`
+- Group `vue` (named explicitly, or by `project init` for `package/inertia-vue`): `vuejs-ai/skills`: `vue-best-practices`, `vue-debug-guides`, `create-adaptable-composable`
+- Group `shadcn-vue` (also installed into a project by `project init` for `package/tailwind-shadcn` or when it has a `components.json`, if you can read the repository): `unovue/shadcn-vue`: `shadcn-vue`
 - Group `vue-options-api` (on request): `vuejs-ai/skills`: `vue-options-api-best-practices`
 - Group `laravel` (named explicitly, or by `project init` for `framework/laravel`): installed by Laravel Boost, not by the helper
 

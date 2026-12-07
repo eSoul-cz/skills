@@ -202,7 +202,16 @@
                 "vue-debug-guides",
                 "create-adaptable-composable"
               ]
-            },
+            }
+          ]
+        },
+        "shadcn-vue": {
+          "default": false,
+          "detect": [
+            "package/tailwind-shadcn"
+          ],
+          "detectFile": "components.json",
+          "sources": [
             {
               "repo": "unovue/shadcn-vue",
               "skills": [
