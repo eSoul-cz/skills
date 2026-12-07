@@ -332,8 +332,14 @@ test('product-data: a ProductGroup passes on its priced variants', () => {
     assert.equal(r.status, 'fail');
     assert.deepEqual(r.details.map((d) => d.finding), ['ProductGroup.hasVariant[1] has no image']);
     // Variants as top-level Products pointing to their group by isVariantOf.
-    const graph = `<script type="application/ld+json">${JSON.stringify({ '@graph': [{ '@type': 'ProductGroup', '@id': '#g', name: 'Box' }, variant('red', '1290.00', { name: undefined, isVariantOf: { '@id': '#g' } })] })}</script><p>Cena 1 290 Kč</p>`;
-    assert.equal(checkProductData([page('https://a.cz/p', graph)]).status, 'pass');
+    const graph = (...items) => `<script type="application/ld+json">${JSON.stringify({ '@graph': items })}</script><p>Cena 1 290 Kč</p>`;
+    assert.equal(checkProductData([page('https://a.cz/p', graph({ '@type': 'ProductGroup', '@id': '#g', name: 'Box' }, variant('red', '1290.00', { name: undefined, isVariantOf: { '@id': '#g' } })))]).status, 'pass');
+    // An absolute hasVariant reference finds a variant whose @id is relative to the page.
+    const linked = graph({ '@type': 'ProductGroup', name: 'Box', hasVariant: [{ '@id': 'https://a.cz/p#red' }] }, variant('red', '1290.00', { '@id': '#red' }));
+    assert.equal(checkProductData([page('https://a.cz/p', linked)]).status, 'pass');
+    // A variant takes the name of its own group, not of another group on the page.
+    const other = checkProductData([page('https://a.cz/p', graph({ '@type': 'ProductGroup', '@id': '#a', name: 'Box' }, variant('red', '1290.00', { name: undefined, isVariantOf: { '@id': '#b' } })))]);
+    assert.deepEqual(other.details.map((d) => d.finding), ['Product red has no name']);
 });
 
 test('product-data: a ProductGroup without hasVariant or without a priced variant fails', () => {

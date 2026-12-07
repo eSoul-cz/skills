@@ -432,21 +432,31 @@ const offerOf = (product) => {
  * Products with `isVariantOf`; its products are the variants that carry an Offer, since a single-page variant site may
  * list variants by URL alone. Otherwise the page's product is its first top-level Product.
  */
-function productsOf(nodes) {
+function productsOf(nodes, pageUrl) {
     const group = nodes.find((n) => typesOf(n).includes('ProductGroup'));
     const variantOf = nodes.filter((n) => typesOf(n).includes('Product') && n.isVariantOf);
     if (!group && variantOf.length === 0) {
         const node = nodes.find((n) => typesOf(n).includes('Product'));
         return node ? { products: [{ label: 'Product', node, name: node.name, offer: offerOf(node) }] } : { error: 'the product page has no Product or ProductGroup JSON-LD' };
     }
-    const byId = new Map(nodes.filter((n) => n['@id']).map((n) => [n['@id'], n]));
-    const listed = [].concat(group?.hasVariant ?? []).map((v, i) => ({ label: `ProductGroup.hasVariant[${i}]`, node: (v?.['@id'] && byId.get(v['@id'])) || v }));
-    const unlisted = variantOf.filter((n) => !listed.some((v) => v.node === n)).map((node) => ({ label: `Product ${node.sku ?? node['@id'] ?? ''}`.trim(), node }));
+    // `#red` and `https://a.cz/p#red` name the same node on https://a.cz/p.
+    const idOf = (id) => {
+        try {
+            return new URL(id, pageUrl).href;
+        } catch {
+            return id;
+        }
+    };
+    const byId = new Map(nodes.filter((n) => n['@id']).map((n) => [idOf(n['@id']), n]));
+    const resolve = (ref) => (ref?.['@id'] && byId.get(idOf(ref['@id']))) || ref;
+    const listed = [].concat(group?.hasVariant ?? []).map((v, i) => {
+        const node = resolve(v);
+        return { label: `ProductGroup.hasVariant[${i}]`, node, name: node?.name ?? group.name };
+    });
+    const unlisted = variantOf.filter((n) => !listed.some((v) => v.node === n)).map((node) => ({ label: `Product ${node.sku ?? node['@id'] ?? ''}`.trim(), node, name: node.name ?? resolve(node.isVariantOf)?.name }));
     const variants = [...listed, ...unlisted];
     if (variants.length === 0) return { error: 'ProductGroup has no hasVariant' };
-    const products = variants
-        .map(({ label, node }) => ({ label, node, name: node?.name ?? group?.name ?? node?.isVariantOf?.name, offer: offerOf(node) }))
-        .filter((v) => v.offer);
+    const products = variants.map((v) => ({ ...v, offer: offerOf(v.node) })).filter((v) => v.offer);
     return products.length ? { products } : { error: `no ProductGroup variant has an Offer (${variants.length} variants)` };
 }
 
@@ -456,7 +466,7 @@ export function checkProductData(pages) {
     const details = [];
     const warns = [];
     for (const p of products) {
-        const found = productsOf(extractJsonLd(p.html).nodes);
+        const found = productsOf(extractJsonLd(p.html).nodes, p.finalUrl ?? p.url);
         if (found.error) {
             details.push(finding(p.url, found.error));
             continue;
