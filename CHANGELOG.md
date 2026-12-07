@@ -17,6 +17,7 @@ All notable changes to `eSoul-cz/skills` are recorded here. The format follows [
 
 ### Changed
 
+- `esoul-design-system` › `references/build.md` and `review-handover.md`: Playwright runs locally only, never in CI, for the interactive composite's keyboard and axe tests and for the review screenshots (rule in `testing.md` › Design-system tests); the pull request checklist block gains a line for the local result of the interactive tests.
 - Pointers to guidelines 0.8.0: `esoul-guidelines` step 2 names the engine layer of a Laravel project (`package/mariadb` or `package/postgres`, detected from `DB_CONNECTION` in `.env.example`, added by hand when that says `sqlite`); the `esoul-project-lifecycle` Laravel stack profile lists it, says the template ships `package/mariadb`, and that the identifier test checks the engine's limit; `esoul-review` › `review-passes.md` points at the engine layer's Known pitfalls instead of restating the MariaDB traps; `esoul-uat` › `access.md` mentions demo accounts on an invented-data instance, whose passwords come from the stack's secrets. Reason: guidelines 0.8.0 moved the engine-specific rules into the engine layers and added the demo-account exception (`esoul-cz/guidelines#24`, `#30`).
 
 - `esoul-workflow` › Guardrails: a change of existing data outside a schema change is a reviewed data command and new data an add-only seeder, both run by hand; no longer "migrations or commands". Reason: the guidelines' seeding rule (a migration never seeds data, `esoul-cz/guidelines` Unreleased).

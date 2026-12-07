@@ -53,7 +53,7 @@ The rule and its limits are `frontend.md` › Design system.
   management, ARIA) that no kit widget or native element provides. `frontend.md` › Project
   interactive components gives the order of choice and the APG pattern to follow; name the pattern
   in the map row's notes. It needs the keyboard test of its pattern and an axe scan
-  (`testing.md` › Design-system tests); a composite that only composes kit components or native
+  (`testing.md` › Design-system tests), run locally, never in CI; a composite that only composes kit components or native
   elements needs neither.
 
 Done when every `kit variant needed` row has a request handed over and every composite is exported from
@@ -63,7 +63,7 @@ the entry and listed in the map.
 
 A story beside each composite for every variant and state (`*.stories.ts`); kit components render
 through the kit's stories, loaded by the project's Storybook. An interactive composite also gets
-the keyboard and axe tests of `testing.md` › Design-system tests.
+the keyboard and axe tests of `testing.md` › Design-system tests (local, never in CI).
 
 Done when `storybook:build` succeeds, every composite variant in the map has a story, and every
 interactive composite has its keyboard and axe tests.
@@ -71,7 +71,10 @@ interactive composite has its keyboard and axe tests.
 ## 5. Check
 
 Run `stylelint`, `eslint`, `tsc` (`astro check` in Astro), `storybook:build` and the project's
-tests; the commands are in `docs/design-system/README.md`.
+tests; the commands are in `docs/design-system/README.md`. The Playwright keyboard and axe tests
+of an interactive composite run on your machine, never in CI (`testing.md` › Design-system
+tests); their result goes into the pull request's checklist block
+([review-handover.md](review-handover.md) §2).
 
 A lint error is a signal about the design system, so read it that way: an unknown custom property
 is a missing inventory row ([read-the-design.md](read-the-design.md) §3), a banned value is a

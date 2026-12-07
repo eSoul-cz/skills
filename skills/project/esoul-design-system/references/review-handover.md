@@ -7,7 +7,7 @@ map, the screenshots and the deviations; the agent merges nothing.
 
 For every component variant (its story) and every frame, at 390 and 1440 px:
 
-1. Capture the story or page with Playwright (a built or running Storybook:
+1. Capture the story or page with Playwright, a local step, never in CI (a built or running Storybook:
    `iframe.html?id=<story-id>&viewMode=story`; the pages through the dev server) and the Pencil
    frame or component with `execute`, as in [read-the-design.md](read-the-design.md) §2.
 2. Join each pair into one side-by-side image, the Pencil image on the left, under
@@ -40,6 +40,8 @@ block, each line carrying counts, names and paths, never "done":
 - [ ] Deviations needing client approval (the `## Deviations` tables of `tokens.md` and
       `components.md`): <frame, what differs, why> or none; the approval, once given, goes into
       the Client approval column
+- [ ] Interactive tests, run locally: <composite: keyboard pattern, keyboard test pass/fail, axe
+      violations> or none (no interactive composite)
 - [ ] Checks: `stylelint`, `eslint`, `tsc`/`astro check`, `storybook:build`, tests: <results>
 ```
 
