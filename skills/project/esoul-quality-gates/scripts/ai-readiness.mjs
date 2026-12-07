@@ -455,10 +455,10 @@ function productsOf(nodes, pageUrl) {
     };
     const listed = [].concat(group?.hasVariant ?? []).map((v, i) => {
         const node = resolve(v);
-        return { label: `ProductGroup.hasVariant[${i}]`, node, name: node?.name ?? group.name };
+        return { label: `ProductGroup.hasVariant[${i}]`, node, name: node?.name || group.name };
     });
     const listedIds = new Set(listed.filter((v) => v.node?.['@id']).map((v) => idOf(v.node['@id'])));
-    const unlisted = variantOf.filter((n) => !(n['@id'] && listedIds.has(idOf(n['@id'])))).map((node) => ({ label: `Product ${node.sku ?? node['@id'] ?? ''}`.trim(), node, name: node.name ?? node.isVariantOf.name ?? resolve(node.isVariantOf)?.name }));
+    const unlisted = variantOf.filter((n) => !(n['@id'] && listedIds.has(idOf(n['@id'])))).map((node) => ({ label: `Product ${node.sku ?? node['@id'] ?? ''}`.trim(), node, name: node.name || node.isVariantOf.name || resolve(node.isVariantOf)?.name }));
     const variants = [...listed, ...unlisted];
     if (variants.length === 0) return { error: 'ProductGroup has no hasVariant' };
     const products = variants.map((v) => ({ ...v, offer: offerOf(v.node) })).filter((v) => v.offer);

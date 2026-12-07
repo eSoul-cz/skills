@@ -345,6 +345,8 @@ test('product-data: a ProductGroup passes on its priced variants', () => {
     assert.deepEqual(other.details.map((d) => d.finding), ['Product red has no name']);
     // The group name written inline in isVariantOf counts, even when the top-level group has none.
     assert.equal(checkProductData([page('https://a.cz/p', graph({ '@type': 'ProductGroup', '@id': '#g' }, variant('red', '1290.00', { name: undefined, isVariantOf: { '@id': '#g', name: 'Box' } })))]).status, 'pass');
+    // An empty inline name falls through to the resolved group's name.
+    assert.equal(checkProductData([page('https://a.cz/p', graph({ '@type': 'ProductGroup', '@id': '#g', name: 'Box' }, variant('red', '1290.00', { name: '', isVariantOf: { '@id': '#g', name: '' } })))]).status, 'pass');
 });
 
 test('product-data: a ProductGroup without hasVariant or without a priced variant fails', () => {
