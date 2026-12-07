@@ -19,9 +19,13 @@ Done when every element of every frame in the slice traces to a map row with a s
    `src/components/ui/index.ts` in Astro. It re-exports the kit's components and the project's
    composites, so a page never imports the kit or `reka-ui` directly.
 2. Take native elements first: ask `modern-web-guidance` when installed, otherwise the MDN
-   baseline status of the feature, before wrapping behaviour in script.
+   baseline status of the feature, before wrapping behaviour in script. A newer feature it suggests
+   is taken only when `frontend.md` › Browser support allows it.
 3. Lay a page out with the kit's layout primitives and set its look with their variants
    (`data-*` attributes); styles live in the kit and in composites.
+4. For how the CSS reaches the page (split per component by the bundler, the one global entry, an
+   optional entry for a section with its own page shell), read `frontend.md` › CSS architecture;
+   the code you write is the component and its styles, and the bundler does the rest.
 
 Done when each frame renders from the entry's components alone, with the design's notes applied.
 
@@ -45,6 +49,12 @@ The rule and its limits are `frontend.md` › Design system.
   from kit components; its styles live in a `<style>` block there, read tokens only, and sit in
   the layer `frontend.md` › CSS architecture names. Export it from the entry, then set its map row
   to `composite` and name it in the Project composite column.
+- **Interactive composite**: a component with behaviour of its own (keyboard control, focus
+  management, ARIA) that no kit widget or native element provides. `frontend.md` › Project
+  interactive components gives the order of choice and the APG pattern to follow; name the pattern
+  in the map row's notes. It needs the keyboard test of its pattern and an axe scan
+  (`testing.md` › Design-system tests); a composite that only composes kit components or native
+  elements needs neither.
 
 Done when every `kit variant needed` row has a request handed over and every composite is exported from
 the entry and listed in the map.
@@ -55,7 +65,8 @@ A story beside each composite for every variant and state (`*.stories.ts`); kit 
 through the kit's stories, loaded by the project's Storybook. An interactive composite also gets
 the keyboard and axe tests of `testing.md` › Design-system tests.
 
-Done when `storybook:build` succeeds and every composite variant in the map has a story.
+Done when `storybook:build` succeeds, every composite variant in the map has a story, and every
+interactive composite has its keyboard and axe tests.
 
 ## 5. Check
 

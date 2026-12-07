@@ -19,7 +19,7 @@ to the rule: read the section a branch names before you start it.
 |---|---|
 | set-up | `tools.md` › Design system (migration: also the layer `package/tailwind-shadcn`) |
 | read the design | `frontend.md` › Design tokens, › CSS architecture, › Design to component map |
-| build | `frontend.md` › Design system, › Pages from components, › Browser support, › Design-system exceptions; `testing.md` › Design-system tests |
+| build | `frontend.md` › Design system (› Project interactive components), › CSS architecture, › Pages from components, › Browser support, › Design-system exceptions; `testing.md` › Design-system tests |
 | review hand-over | `testing.md` › Design-system tests; `frontend.md` › Design-system exceptions |
 | drift check | `frontend.md` › Design tokens, › Design to component map |
 
@@ -32,8 +32,11 @@ to the rule: read the section a branch names before you start it.
 - Keep the three documents of `docs/design-system/` true: `README.md` (how-to, from the addon),
   `tokens.md` (token inventory), `components.md` (component map). A later branch compares against
   them, so a change of tokens or components lands in them in the same commit.
-- Consult `modern-web-guidance` when it is installed, for native elements and CSS features, before
-  writing markup or CSS that a native element or a modern CSS feature could carry.
+- Consult `modern-web-guidance` when it is installed (an opt-in third-party skill, offered by
+  `esoul-skills project init` to projects on this layer), for native elements and CSS features,
+  before writing markup or CSS that a native element or a modern CSS feature could carry. Its advice
+  yields to `frontend.md` › Browser support: the Baseline Widely rule wins over a newer feature it
+  suggests that the kit has no polyfill for.
 - A project has one styling addon: `design-system` (layer `package/design-system`, the default of the
   templates) or `tailwind-shadcn` (layer `package/tailwind-shadcn`, opt-in). This skill serves the kit; a
   project on `tailwind-shadcn` follows its own layer and the third-party `shadcn-vue` skill, which is
