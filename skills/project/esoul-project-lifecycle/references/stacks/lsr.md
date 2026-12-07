@@ -3,7 +3,7 @@
 PHP application on the LSR packages (`lsr/*`), served by RoadRunner, with an Inertia and Vue
 frontend. The rules live in the guideline layer `framework/lsr` (`architecture.md`, `frontend.md`,
 `tools.md`, `testing.md`, `deployment.md`), plus `package/lsr-cqrs` when `lsr/cqrs` is installed
-and `package/inertia-vue`, rendered into the project's `docs/project_guidelines/`. This profile
+and `package/inertia-vue` (plus `package/design-system` with the `design-system` addon, once released), rendered into the project's `docs/project_guidelines/`. This profile
 holds only the bootstrap specifics. Examples: `esoul-internal`, `code-hunt-game`.
 
 ## When this profile applies
@@ -36,7 +36,11 @@ On top of the root files and the docs tree ([bootstrap.md](../bootstrap.md)):
 
 ## Addons
 
-None: no addon declares `lsr-inertia`. The list is `addons/` of app-templates (README › Addons).
+| Addon | Variants | Adds |
+|---|---|---|
+| `design-system` | `lsr-inertia` | Takes the kit `@esoul-cz/ui` in place of Tailwind and shadcn-vue: token inventory, component map and stories by `esoul-design-system`; the migration is manual, the template default stays Tailwind and shadcn-vue. Available once the guideline layer `package/design-system` and the kit are released. |
+
+The list is `addons/` of app-templates (README › Addons).
 
 ## Development handover checklist
 

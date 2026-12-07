@@ -30,7 +30,7 @@ On top of the root files and the light-tier docs ([bootstrap.md](../bootstrap.md
    `Jenkinsfile` with the `Checks` stage and the `Guidelines` check, the Dockerfile and the
    Playwright setup; do not rebuild them by hand.
 2. Layers: `general` and `framework/astro` (add `package/*` layers by hand if the site needs
-   them); light projects use the same layers as full ones.
+   them; `package/design-system` comes with the `design-system` addon once released); light projects use the same layers as full ones.
 3. Design pipeline: the Pencil `.pen` and client files in LFS; mockup bundle in
    `docs/design_pencil/mockup/` outside LFS, published through `esoul-mockup-authoring`. Tokens
    mirror the Pencil `DS – Foundations` variables (`frontend.md › Design tokens`).
@@ -57,8 +57,9 @@ Optional template capabilities, taken with `addon:apply` ([bootstrap.md](../boot
 | Addon | Variants | Adds |
 |---|---|---|
 | `pulse` | `astro-cms` (root repository) | the `/pulse` nginx location for the CMS backend's Pulse; the backend takes the addon itself ([laravel.md](laravel.md)) |
+| `design-system` | `astro-static`, `astro-cms-frontend`, `astro-ssr` | Takes the kit `@esoul-cz/ui` in place of Tailwind and the `@theme` tokens: token inventory from the Pencil variables, component map and stories by `esoul-design-system`; the migration is manual, the template default stays as it is. Available once the guideline layer `package/design-system` and the kit are released |
 
-`astro-static`, `astro-ssr` and `astro-cms-frontend` have no addon.
+The `astro-cms` root repository has no `design-system` addon.
 
 ## Development handover checklist
 

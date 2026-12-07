@@ -4,7 +4,7 @@ Laravel application with a CQRS core. The rules live in the guideline layer `fra
 (`architecture.md`, `cqrs.md`, `requests-and-validation.md`, `frontend.md`, `tools.md`,
 `testing.md`, `deployment.md`) plus the package layers the project selects (`package/laravel-inertia`,
 `package/inertia-vue` or, in an existing React project, `package/laravel-inertia-react`, `package/filament`,
-`package/mutation-testing`, `package/test-evidence`, and the engine layer `package/mariadb` or `package/postgres`),
+`package/mutation-testing`, `package/test-evidence`, `package/design-system` (with the `design-system` addon, once released), and the engine layer `package/mariadb` or `package/postgres`),
 rendered into the project's `docs/project_guidelines/`. This profile holds only what bootstrap,
 handover and the pitfalls add. Shops built on Lunar use [lunar.md](lunar.md).
 
@@ -65,8 +65,9 @@ Optional template capabilities, taken with `addon:apply` ([bootstrap.md](../boot
 |---|---|---|
 | `pulse` | `laravel-inertia`, `laravel-filament`, `laravel-inertia-filament`, `laravel-cms` | Laravel Pulse: dashboard, `pulse:check` worker, `viewPulse` gate (a Filament page in the Filament variants) |
 | `i18n` | `laravel-inertia`, `laravel-inertia-filament`, `laravel-lunar` | Internationalisation on the LSR text catalog (`lang/locales.json`, gettext domains `laravel` and `catalog`), designed in ADR-0007 of esoul-infrastructure; arrives with app-templates |
+| `design-system` | `laravel-inertia`, `laravel-inertia-filament`, `laravel-lunar` | Takes the kit `@esoul-cz/ui` in place of Tailwind and shadcn-vue: token inventory, component map and stories by `esoul-design-system`; the migration is manual, the template default stays Tailwind and shadcn-vue. Available once the guideline layer `package/design-system` and the kit are released; Filament panels keep Tailwind |
 
-`laravel-lunar` takes `i18n` (below) but not Pulse. A CMS site takes Pulse's backend part here and its nginx part in the `astro-cms` root repository ([astro.md](astro.md)).
+`laravel-lunar` takes `i18n` and `design-system` (below) but not Pulse. A CMS site takes Pulse's backend part here and its nginx part in the `astro-cms` root repository ([astro.md](astro.md)).
 
 ## Development handover checklist
 
