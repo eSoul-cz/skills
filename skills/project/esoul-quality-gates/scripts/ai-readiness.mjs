@@ -264,7 +264,7 @@ export function classifyPage(page) {
     const nodes = extractJsonLd(html).nodes;
     const ogType = metaContent(html, 'og:type', 'property')?.toLowerCase();
     if (path === '/' || /^\/[a-z]{2}(-[a-z]{2})?\/?$/i.test(path)) return 'home';
-    if (hasType(nodes, /^Product$/) || isProductUrl(page.finalUrl ?? page.url) || ogType === 'product' || ogType === 'og:product' || metaContent(html, 'product:price:amount', 'property') != null) return 'product';
+    if (hasType(nodes, /^Product(Group)?$/) || isProductUrl(page.finalUrl ?? page.url) || ogType === 'product' || ogType === 'og:product' || metaContent(html, 'product:price:amount', 'property') != null) return 'product';
     if (/kontakt|contact/i.test(path) || /^(kontakt|contact)/i.test(h1sOf(html)[0] ?? '')) return 'contact';
     if (hasType(nodes, ARTICLE_RE) || (ogType === 'article' && metaContent(html, 'article:published_time', 'property'))) return 'article';
     return 'other';
@@ -420,30 +420,76 @@ export function checkPolicies(pages, type) {
 
 // --- product-data
 
+/** The first Offer of a Product (the first inner Offer of an AggregateOffer). */
+const offerOf = (product) => {
+    const offer = [].concat(product?.offers ?? [])[0];
+    return offer && (offer.offers ? [].concat(offer.offers)[0] : offer);
+};
+
+/**
+ * The products a product page offers, as { products: [{ label, node, name, offer }] } or { error }.
+ * A page with variants (Google's product-variant markup) has a top-level ProductGroup with `hasVariant`, or top-level
+ * Products with `isVariantOf`; its products are the variants that carry an Offer, since a single-page variant site may
+ * list variants by URL alone. Otherwise the page's product is its first top-level Product.
+ */
+function productsOf(nodes, pageUrl) {
+    const group = nodes.find((n) => typesOf(n).includes('ProductGroup'));
+    const variantOf = nodes.filter((n) => typesOf(n).includes('Product') && n.isVariantOf);
+    if (!group && variantOf.length === 0) {
+        const node = nodes.find((n) => typesOf(n).includes('Product'));
+        return node ? { products: [{ label: 'Product', node, name: node.name, offer: offerOf(node) }] } : { error: 'the product page has no Product or ProductGroup JSON-LD' };
+    }
+    // `#red` and `https://a.cz/p#red` name the same node on https://a.cz/p.
+    const idOf = (id) => {
+        try {
+            return new URL(id, pageUrl).href;
+        } catch {
+            return id;
+        }
+    };
+    const byId = new Map(nodes.filter((n) => n['@id']).map((n) => [idOf(n['@id']), n]));
+    // An inline node and a top-level node with the same @id are one node: each may hold part of its data.
+    const resolve = (ref) => {
+        const found = ref?.['@id'] && byId.get(idOf(ref['@id']));
+        return found ? { ...ref, ...found } : ref;
+    };
+    const listed = [].concat(group?.hasVariant ?? []).map((v, i) => {
+        const node = resolve(v);
+        return { label: `ProductGroup.hasVariant[${i}]`, node, name: node?.name || group.name };
+    });
+    const listedIds = new Set(listed.filter((v) => v.node?.['@id']).map((v) => idOf(v.node['@id'])));
+    const unlisted = variantOf.filter((n) => !(n['@id'] && listedIds.has(idOf(n['@id'])))).map((node) => ({ label: `Product ${node.sku ?? node['@id'] ?? ''}`.trim(), node, name: node.name || node.isVariantOf.name || resolve(node.isVariantOf)?.name }));
+    const variants = [...listed, ...unlisted];
+    if (variants.length === 0) return { error: 'ProductGroup has no hasVariant' };
+    const products = variants.map((v) => ({ ...v, offer: offerOf(v.node) })).filter((v) => v.offer);
+    return products.length ? { products } : { error: `no ProductGroup variant has an Offer (${variants.length} variants)` };
+}
+
 export function checkProductData(pages) {
     const products = pages.filter((p) => p.status === 200 && p.kind === 'product');
-    if (products.length === 0) return res('fail', 'The sample has no product page (Product in JSON-LD); add a product URL to --urls.', [finding('/', 'no product in the sample')]);
+    if (products.length === 0) return res('fail', 'The sample has no product page (Product or ProductGroup in JSON-LD); add a product URL to --urls.', [finding('/', 'no product in the sample')]);
     const details = [];
     const warns = [];
     for (const p of products) {
-        const { nodes } = extractJsonLd(p.html);
-        const product = nodes.find((n) => typesOf(n).includes('Product'));
-        if (!product) {
-            details.push(finding(p.url, 'the product page has no Product JSON-LD'));
+        const found = productsOf(extractJsonLd(p.html).nodes, p.finalUrl ?? p.url);
+        if (found.error) {
+            details.push(finding(p.url, found.error));
             continue;
         }
-        const offer = [].concat(product?.offers ?? [])[0];
-        const offerNode = offer && (offer.offers ? [].concat(offer.offers)[0] : offer);
-        for (const f of ['name', 'image']) if (!product?.[f]) details.push(finding(p.url, `Product has no ${f}`));
-        for (const f of ['price', 'priceCurrency', 'availability']) if (offerNode?.[f] == null || offerNode[f] === '') details.push(finding(p.url, `Product.offers has no ${f}`));
-        if (!offerNode?.shippingDetails && !product?.shippingDetails) warns.push(finding(p.url, 'missing shippingDetails'));
-        if (!offerNode?.hasMerchantReturnPolicy && !product?.hasMerchantReturnPolicy) warns.push(finding(p.url, 'missing hasMerchantReturnPolicy'));
-        const price = offerNode?.price ?? offerNode?.priceSpecification?.price;
-        if (price != null) {
-            const plain = textOf(p.html).replace(/[\s ]/g, '');
-            const num = String(price).replace(/\.0+$/, '');
-            if (!plain.includes(num) && !plain.includes(num.replace('.', ','))) warns.push(finding(p.url, `the JSON-LD price ${price} is not visible on the page`));
-        }
+        // A single-page variant site shows only the selected variant's price, so only the first priced one must be visible.
+        found.products.forEach(({ label, node, name, offer }, i) => {
+            if (!name) details.push(finding(p.url, `${label} has no name`));
+            if (!node?.image) details.push(finding(p.url, `${label} has no image`));
+            for (const f of ['price', 'priceCurrency', 'availability']) if (offer?.[f] == null || offer[f] === '') details.push(finding(p.url, `${label}.offers has no ${f}`));
+            if (!offer?.shippingDetails && !node?.shippingDetails) warns.push(finding(p.url, `${label} has no shippingDetails`));
+            if (!offer?.hasMerchantReturnPolicy && !node?.hasMerchantReturnPolicy) warns.push(finding(p.url, `${label} has no hasMerchantReturnPolicy`));
+            const price = offer?.price ?? offer?.priceSpecification?.price;
+            if (i === 0 && price != null) {
+                const plain = textOf(p.html).replace(/[\s ]/g, '');
+                const num = String(price).replace(/\.0+$/, '');
+                if (!plain.includes(num) && !plain.includes(num.replace('.', ','))) warns.push(finding(p.url, `the JSON-LD price ${price} is not visible on the page`));
+            }
+        });
     }
     if (details.length) return res('fail', `Product data: ${details.length} errors.`, [...details, ...warns]);
     return warns.length ? res('warn', `Product data is complete, ${warns.length} warnings.`, warns) : res('pass', 'Products have a complete Product/Offer.');

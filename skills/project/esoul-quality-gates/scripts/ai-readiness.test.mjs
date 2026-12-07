@@ -300,6 +300,64 @@ test('product-data: missing price, shipping warning and visible price', () => {
     assert.equal(checkProductData([page('https://a.cz/', '')]).status, 'fail');
 });
 
+// The shape indcom_eshop renders (ProductStructuredData): variants with their own Offer, the name on the group.
+const variant = (sku, price, extra = {}) => ({
+    '@type': 'Product',
+    name: `Box ${sku}`,
+    sku,
+    image: [`https://a.cz/${sku}.jpg`],
+    color: sku,
+    offers: {
+        '@type': 'Offer',
+        url: `https://a.cz/p?variant=${sku}&currency=CZK`,
+        price,
+        priceCurrency: 'CZK',
+        priceSpecification: { '@type': 'UnitPriceSpecification', price, priceCurrency: 'CZK', valueAddedTaxIncluded: true },
+        availability: 'https://schema.org/InStock',
+        itemCondition: 'https://schema.org/NewCondition',
+        hasMerchantReturnPolicy: { '@id': 'https://a.cz/#return-policy' },
+        shippingDetails: [{ '@type': 'OfferShippingDetails' }],
+    },
+    ...extra,
+});
+const productGroup = (fields) => `<script type="application/ld+json">${JSON.stringify({ '@context': 'https://schema.org', '@type': 'ProductGroup', '@id': 'https://a.cz/p#product-group', name: 'Box', url: 'https://a.cz/p', productGroupID: 'BOX', brand: { '@type': 'Brand', name: 'Indcom' }, variesBy: ['https://schema.org/color'], ...fields })}</script><p>Cena 1 290 Kč</p>`;
+
+test('product-data: a ProductGroup passes on its priced variants', () => {
+    // The second variant's price is not on the page (only the selected one is), a URL-only variant has no Offer.
+    const html = productGroup({ hasVariant: [variant('red', '1290.00', { name: undefined }), variant('blue', '1490.00'), { '@type': 'Product', url: 'https://a.cz/p?variant=green' }] });
+    const p = page('https://a.cz/p', html);
+    assert.equal(p.kind, 'product');
+    assert.deepEqual(checkProductData([p]), { status: 'pass', message: 'Products have a complete Product/Offer.', details: [] });
+    const r = checkProductData([page('https://a.cz/p', productGroup({ hasVariant: [variant('red', '1290.00'), variant('blue', '1490.00', { image: undefined })] }))]);
+    assert.equal(r.status, 'fail');
+    assert.deepEqual(r.details.map((d) => d.finding), ['ProductGroup.hasVariant[1] has no image']);
+    // Variants as top-level Products pointing to their group by isVariantOf.
+    const graph = (...items) => `<script type="application/ld+json">${JSON.stringify({ '@graph': items })}</script><p>Cena 1 290 Kč</p>`;
+    assert.equal(checkProductData([page('https://a.cz/p', graph({ '@type': 'ProductGroup', '@id': '#g', name: 'Box' }, variant('red', '1290.00', { name: undefined, isVariantOf: { '@id': '#g' } })))]).status, 'pass');
+    // An absolute hasVariant reference finds a variant whose @id is relative to the page.
+    const linked = graph({ '@type': 'ProductGroup', name: 'Box', hasVariant: [{ '@id': 'https://a.cz/p#red' }] }, variant('red', '1290.00', { '@id': '#red' }));
+    assert.equal(checkProductData([page('https://a.cz/p', linked)]).status, 'pass');
+    // A full variant inline in hasVariant keeps its Offer when a top-level node with its @id holds only the identifier.
+    const inline = graph({ '@type': 'ProductGroup', name: 'Box', hasVariant: [variant('red', '1290.00', { '@id': '#red' })] }, { '@type': 'Product', '@id': 'https://a.cz/p#red' });
+    assert.equal(checkProductData([page('https://a.cz/p', inline)]).status, 'pass');
+    // A variant takes the name of its own group, not of another group on the page.
+    const other = checkProductData([page('https://a.cz/p', graph({ '@type': 'ProductGroup', '@id': '#a', name: 'Box' }, variant('red', '1290.00', { name: undefined, isVariantOf: { '@id': '#b' } })))]);
+    assert.deepEqual(other.details.map((d) => d.finding), ['Product red has no name']);
+    // The group name written inline in isVariantOf counts, even when the top-level group has none.
+    assert.equal(checkProductData([page('https://a.cz/p', graph({ '@type': 'ProductGroup', '@id': '#g' }, variant('red', '1290.00', { name: undefined, isVariantOf: { '@id': '#g', name: 'Box' } })))]).status, 'pass');
+    // An empty inline name falls through to the resolved group's name.
+    assert.equal(checkProductData([page('https://a.cz/p', graph({ '@type': 'ProductGroup', '@id': '#g', name: 'Box' }, variant('red', '1290.00', { name: '', isVariantOf: { '@id': '#g', name: '' } })))]).status, 'pass');
+});
+
+test('product-data: a ProductGroup without hasVariant or without a priced variant fails', () => {
+    const missing = checkProductData([page('https://a.cz/p', productGroup({}))]);
+    assert.equal(missing.status, 'fail');
+    assert.deepEqual(missing.details.map((d) => d.finding), ['ProductGroup has no hasVariant']);
+    const unpriced = checkProductData([page('https://a.cz/p', productGroup({ hasVariant: [variant('red', '1290.00', { offers: undefined }), { '@type': 'Product', url: 'https://a.cz/p?variant=blue' }] }))]);
+    assert.equal(unpriced.status, 'fail');
+    assert.deepEqual(unpriced.details.map((d) => d.finding), ['no ProductGroup variant has an Offer (2 variants)']);
+});
+
 test('feeds: Zboží, Heureka, Google and duplicate IDs', () => {
     const zbozi = (item) => `<?xml version="1.0"?><SHOP xmlns="http://www.zbozi.cz/ns/offer/1.0">${item}</SHOP>`;
     const zItem = '<SHOPITEM><PRODUCTNAME>N</PRODUCTNAME><DESCRIPTION>D</DESCRIPTION><URL>u</URL><PRICE_VAT>1</PRICE_VAT><DELIVERY_DATE>0</DELIVERY_DATE><IMGURL>i</IMGURL></SHOPITEM>';
@@ -398,7 +456,7 @@ test('classification: product by URL, og:type and product:price:amount; product-
     assert.equal(page('https://a.cz/x', '<meta property="product:price:amount" content="10">').kind, 'product');
     const r = checkProductData([page('https://a.cz/produkt/box/', '<h1>Box</h1>')]);
     assert.equal(r.status, 'fail');
-    assert.match(r.details[0].finding, /no Product JSON-LD/);
+    assert.match(r.details[0].finding, /no Product or ProductGroup JSON-LD/);
 });
 
 test('eshop discovery includes a product URL even with a small --max', () => {

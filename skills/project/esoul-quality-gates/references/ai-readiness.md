@@ -52,7 +52,7 @@ should, MAY → info). `Check` is the stable id of the checker, used in exceptio
 | | should | `captcha` | G | No CAPTCHA wall in front of content or the contact route; an e-mail or phone fallback |
 | | should | `images-alt` | S | Content images have `alt` (decorative `alt=""` allowed) |
 | AI-03 Structured data | must | `jsonld` | S | Every block parses; home has Organization or LocalBusiness and WebSite; articles have Article/BlogPosting with author, `datePublished`, `dateModified`; BreadcrumbList on inner pages (warn) |
-| | must (eshop) | `product-data` | S | Product with name, image, `offers.price`, `priceCurrency`, `availability`; `shippingDetails` and `hasMerchantReturnPolicy` (warn); the price equals the visible price |
+| | must (eshop) | `product-data` | S | Product with name, image, `offers.price`, `priceCurrency`, `availability`; `shippingDetails` and `hasMerchantReturnPolicy` (warn); the price equals the visible price. A page with variants may have a ProductGroup instead: every variant in `hasVariant` (or a Product with `isVariantOf`) that has an Offer is checked the same way, its name may come from the group, at least one variant needs an Offer, and only the first priced variant's price must be visible |
 | AI-04 Facts | must | `facts` | S | Raw HTML of home or contact has phone or e-mail, a postal address and, on Czech sites, the IČO, as text |
 | | must (eshop), should | `policies` | S | Privacy policy linked site-wide; eshop also terms and conditions, shipping and payment, returns and complaints |
 | | should | `article-meta` | S | Articles show author and a visible update date in raw HTML |
