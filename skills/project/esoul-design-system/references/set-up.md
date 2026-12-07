@@ -68,16 +68,24 @@ removal comes first. Work from an app-templates checkout `$AT` (`gh repo clone e
    inserted blocks.
 2. In the project, remove exactly that: its files (the ones the project left unchanged; one the project
    edited goes to the person with the diff), its dependencies and scripts, `components.json`, the `cn()`
-   helper, the `@theme` block, the Prettier and Vite Tailwind plugins, and every block between
-   `@esoul-addon tailwind-shadcn` and `@esoul-addon-end tailwind-shadcn` with its two marker lines. The
-   `@esoul-slot` lines stay: the new addon inserts into the same slots.
-3. Remove `tailwind-shadcn` from `addons` of `.esoul/template.json` and the layer `package/tailwind-shadcn`
-   from `esoul-guidelines.json`. Remove the vendored `shadcn-vue` skill (`npx skills remove shadcn-vue -y`,
-   pinned in `skills-lock.json`).
+   helper, the Prettier and Vite Tailwind plugins, and every block between
+   `@esoul-addon tailwind-shadcn` and `@esoul-addon-end tailwind-shadcn` with its two marker lines. A line
+   that sits in the project's file outside the slot position (an import above the other imports) goes
+   with its marker block. The `@esoul-slot` lines stay: the new addon inserts into the same slots.
+3. The pages, layouts, components and the CSS entry the project wrote on Tailwind (they appear as
+   `kept (differs)` in the addon report, and the `@theme` block with the `@utility` and `@apply` rules
+   is the project's own token and style source) stay for B4: the person decides, and the design is the
+   input. Only the directives that need the Tailwind package go from the entry (`@import 'tailwindcss'`,
+   `@source`, `@custom-variant`, `@plugin`), so that the project still builds; unknown at-rules such as
+   `@theme` pass through unprocessed. Name each kept file to the person with the reason.
+4. Remove `tailwind-shadcn` from `addons` of `.esoul/template.json` and the layer `package/tailwind-shadcn`
+   from `esoul-guidelines.json`, then run `esoul-guidelines sync`. Remove the vendored `shadcn-vue` skill
+   (`npx skills remove shadcn-vue -y`, pinned in `skills-lock.json`) when the project has it; an Astro
+   project usually does not.
 
 Done when `grep -rn "@esoul-addon tailwind-shadcn"` finds nothing and the record and the guideline
-layers no longer name the Tailwind addon. The commit leaves the frontend unbuildable until B3; that is
-expected within the branch.
+layers no longer name the Tailwind addon. The project builds without Tailwind and its Tailwind classes
+style nothing; the files kept in step 3 are what B4 rewrites.
 
 ### B3. Apply the design-system addon
 
@@ -87,7 +95,14 @@ Follow `esoul-project-update`, its take-an-addon flow (`references/addon.md`), w
 `package/design-system`, and `esoul-guidelines sync` has rendered it into `docs/project_guidelines/`.
 
 Done when `.esoul/template.json` lists `design-system` and not `tailwind-shadcn`, `esoul-guidelines check`
-exits 0, and `docs/design-system/` holds `README.md`, `tokens.md` and `components.md`.
+exits 0, and `docs/design-system/` holds `README.md`, `tokens.md` and `components.md`. What the person
+should expect until B4 rewrites the CSS entry: Storybook and `pnpm run test:a11y` load the project's old
+entry, so the stories are unstyled and the keyboard and axe specs fail; the pages keep their Tailwind
+classes unstyled; `eslint` and `stylelint` report the unmigrated files. None of that is a defect of the
+addon. After the apply: an Astro project runs `pnpm update astro` when it is older than 7.4.9 (the
+addon's steps say so), formats the copied files with its own Prettier configuration in one commit
+(the addon's files follow the template's `prettier.config.mjs`), and adds `src/components/ui/**/*.test.ts`
+to the `include` of its Vitest configuration when that lists only its own folders.
 
 ### B4. Carry out the page migration
 
