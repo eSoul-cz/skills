@@ -4,7 +4,7 @@ Laravel application with a CQRS core. The rules live in the guideline layer `fra
 (`architecture.md`, `cqrs.md`, `requests-and-validation.md`, `frontend.md`, `tools.md`,
 `testing.md`, `deployment.md`) plus the package layers the project selects (`package/laravel-inertia`,
 `package/inertia-vue` or, in an existing React project, `package/laravel-inertia-react`, `package/filament`,
-`package/mutation-testing`, `package/test-evidence`, the styling layer `package/design-system` (the default `design-system` addon) or `package/tailwind-shadcn` (the opt-in `tailwind-shadcn` addon), and the engine layer `package/mariadb` or `package/postgres`),
+`package/mutation-testing`, `package/test-evidence`, the styling layer `package/design-system` (the default `design-system` addon) or `package/tailwind-shadcn` (the opt-in `tailwind-shadcn` addon; one styling layer only, and `package/laravel-inertia-react` is its own styling system that takes neither), and the engine layer `package/mariadb` or `package/postgres`),
 rendered into the project's `docs/project_guidelines/`. This profile holds only what bootstrap,
 handover and the pitfalls add. Shops built on Lunar use [lunar.md](lunar.md).
 
