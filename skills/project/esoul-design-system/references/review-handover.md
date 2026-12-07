@@ -33,8 +33,8 @@ block, each line carrying counts, names and paths, never "done":
       <n> primitives, <n> semantic, <n> component; merged duplicates: <list of sources → token>;
       changed values: <token: from → to, reason>; derived (type scale, shadows, focus ring): <list>;
       candidates for the template's contract: <list or none>
-- [ ] Component map (`docs/design-system/components.md`): <n> as copied, <n> `composite`,
-      <n> edited copies with their deviation rows: <list or none>; improvements offered back to app-templates: <links or none>
+- [ ] Component map (`docs/design-system/components.md`): <n> `template`, <n> `edited`, <n> `own`;
+      the `edited` rows with their deviation rows: <list or none>; improvements offered back to app-templates: <links or none>
 - [ ] Screenshots: `assets/design-review/<date>/`, <n> pairs, verdicts: <n> match, <n> fixed,
       <n> deviation
 - [ ] Deviations needing client approval (the `## Deviations` tables of `tokens.md` and

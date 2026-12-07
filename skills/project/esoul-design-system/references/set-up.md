@@ -96,7 +96,7 @@ exits 0, and `docs/design-system/` holds `README.md`, `tokens.md` and `component
 2. Run the steps in the order given, one commit per step. A step the project cannot take yet goes to the
    person with its reason, and the README records it as deferred.
 3. For every page or component that used shadcn-vue or Tailwind classes, list the existing component in
-   `docs/design-system/components.md` with the design-system component or composite that replaces it; then rebuild
+   `docs/design-system/components.md` with the design-system component or own component that replaces it; then rebuild
    each through [build.md](build.md). A project without a Pencil design takes the neutral token values of the addon and still builds through that reference.
 4. Run `stylelint`, `eslint`, `tsc` (`astro check` in Astro) and `storybook:build`, and the project's own
    tests.

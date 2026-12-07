@@ -1,6 +1,6 @@
 ---
 name: esoul-design-system
-description: "Use to build or change an eSoul frontend from a Pencil design on the project's own copy of the `design-system` addon: set up a project (a new one, or the migration from `tailwind-shadcn`), read the design into the token inventory, `tokens.css` and component map, build pages, edit components, add composites and stories, hand over for review, run the drift check; kit fixes come through `esoul-project-update`. Needs the guideline layer `package/design-system` and the Pencil MCP. Not for static review bundles (esoul-mockup-authoring) or for designing in Pencil."
+description: "Use to build or change an eSoul frontend from a Pencil design on the project's own copy of the `design-system` addon: set up a project (a new one, or the migration from `tailwind-shadcn`), read the design into the token inventory, `tokens.css` and component map, build pages, edit components, add own components and stories, hand over for review, run the drift check; kit fixes come through `esoul-project-update`. Needs the guideline layer `package/design-system` and the Pencil MCP. Not for static review bundles (esoul-mockup-authoring) or for designing in Pencil."
 compatibility: The Pencil MCP server with the desktop app open on the project's `.pen` file for reading the design; Node.js and the project's package manager for the checks; Playwright with a browser for the screenshots and for `test:a11y`, both local (the one esoul-uat and esoul-quality-gates install in ~/.cache/esoul-uat serves).
 ---
 
@@ -9,7 +9,7 @@ compatibility: The Pencil MCP server with the desktop app open on the project's 
 The route from a Pencil design to code on the components of the `design-system` addon, which the
 project **owns**: the foundation and every component are copied into it (by the template build or
 `addon:apply design-system`) and edited there freely, as with shadcn. The agent **reads** the design
-through the Pencil MCP, **writes** the tokens, edits the components, adds composites and stories by
+through the Pencil MCP, **writes** the tokens, edits the components, adds own components and stories by
 hand, and a person **reviews**. Nothing is exported or synced; the design and the code meet only through the token
 inventory and the component map in `docs/design-system/`.
 

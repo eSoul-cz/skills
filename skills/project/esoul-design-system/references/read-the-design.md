@@ -82,14 +82,13 @@ lists), and `stylelint` passes with `no-unknown-custom-properties`.
 ## 5. Write the component map
 
 `docs/design-system/components.md`, in the sections of the addon's skeleton: `## Component map` with
-the table of the skeleton (Pencil component › variant, the design-system component, props or variant, project composite, status), and `## Deviations` (the table `| Deviation | Reason | Client approval |`). One row per Pencil
+the table `| Pencil component › variant | Component | Props / variant | Status |`, and `## Deviations` (the table `| Component | What differs from the template | Reason | Client approval |`). One row per Pencil
 component and variant:
 
 - **Pencil component › variant**: name with the variant or state, and the node ID.
-- **Design-system component** and **Props / variant**: the `App*` export and the prop or `data-*` variant that carries it, read from the design-system entry and from the components' stories (`<Name>.stories.ts` beside each component; Astro: the `.astro` file). A native element
+- **Component** and **Props / variant**: the `App*` export and the prop or `data-*` variant that carries it, read from the design-system entry and from the components' stories (`<Name>.stories.ts` beside each component; Astro: the `.astro` file). A native element
   that the foundation's base layer styles is named as that element.
-- **Project composite**: the composite built from the components, when the design needs one.
-- **Status**: the values the skeleton lists: the component exists as it is, the copied component needs a variant, slot or fix ([build.md](build.md) §3 decides where), or a project composite of the components.
+- **Status**: `template` (the copy as the addon shipped it), `edited` (the copy changed; the reason in the Deviations table; [build.md](build.md) §3 decides where a change goes) or `own` (a project's component that is not from the template).
 
 The "Poznámka — …" notes that apply go into the row's variant cell.
 

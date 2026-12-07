@@ -51,7 +51,7 @@ The checklist goes to the person in the conversation, and into the issue when th
 - [ ] Tokens to change: <name: from → to, design source, effect on merged duplicates>
 - [ ] Tokens to remove: <name, why unused>
 - [ ] Component variants or slots to add in the project's copy: <component, variant, design source>
-- [ ] Composites to adjust: <composite, what>
+- [ ] Own components to adjust: <component, what>
 - [ ] Deviations to approve: <frame, what differs, why>; each becomes a row of the `## Deviations`
       table
 - [ ] Stories to re-screenshot: <story, width>
