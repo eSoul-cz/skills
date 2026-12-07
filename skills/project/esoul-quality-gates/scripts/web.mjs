@@ -1,7 +1,7 @@
 /**
  * Shared helpers of the eSoul website scripts: URL, sitemap and link handling, and runtime
  * loading of Playwright and Lighthouse from the shared cache (`~/.cache/esoul-uat`).
- * Used by `ai-readiness.mjs`, `lighthouse-gate.mjs` and by `snapshot.mjs` of `esoul-website-launch`.
+ * Used by `ai-readiness.mjs`, `lighthouse-gate.mjs`, `compare-builds.mjs` and by `snapshot.mjs` of `esoul-website-launch`.
  * Node >= 22. The pure helpers need neither network nor browser.
  */
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
@@ -219,24 +219,38 @@ export async function hasLighthouse() {
     return Boolean((await importPackage('lighthouse')) && (await importPackage('chrome-launcher')));
 }
 
+/** Lighthouse's own desktop preset (same numbers as `lighthouse/core/config/desktop-config.js`), which cannot be imported by path from the cache. */
+export const LIGHTHOUSE_DESKTOP_CONFIG = {
+    extends: 'lighthouse:default',
+    settings: {
+        formFactor: 'desktop',
+        throttling: { rttMs: 40, throughputKbps: 10240, cpuSlowdownMultiplier: 1, requestLatencyMs: 0, downloadThroughputKbps: 0, uploadThroughputKbps: 0 },
+        screenEmulation: { mobile: false, width: 1350, height: 940, deviceScaleFactor: 1, disabled: false },
+        emulatedUserAgent: DESKTOP_UA,
+    },
+};
+
 /**
- * Mobile Lighthouse (default emulation and simulated throttling) for [{ url, file }]; writes the full
- * JSON report to `<outDir>/<file>`. Returns [{ url, file, categories, metrics, lighthouseVersion }] or
- * { url, error } per URL, null when Lighthouse is not installed.
+ * Lighthouse (default is mobile emulation with simulated throttling; `formFactor: 'desktop'` uses the desktop
+ * preset) for [{ url, file }]; writes the full JSON report to `<outDir>/<file>` (not written when `outDir` is
+ * null). Returns [{ url, file, formFactor, categories, metrics, lighthouseVersion }] or { url, error } per URL,
+ * plus the whole `lhr` when `keepLhr` is set; null when Lighthouse is not installed.
  */
-export async function runLighthouse(targets, outDir, { headers } = {}) {
+export async function runLighthouse(targets, outDir, { headers, formFactor = 'mobile', keepLhr = false } = {}) {
     const lighthouse = (await importPackage('lighthouse'))?.default;
     const chromeLauncher = await importPackage('chrome-launcher');
     if (!lighthouse || !chromeLauncher) return null;
     const results = [];
     for (const { url, file } of targets) {
-        const entry = { url, formFactor: 'mobile' };
+        const entry = { url, formFactor };
         const chrome = await chromeLauncher.launch({ chromeFlags: ['--headless=new'] });
         try {
-            const run = await lighthouse(url, { port: chrome.port, output: 'json', logLevel: 'error', ...(headers ? { extraHeaders: headers } : {}) });
+            const run = await lighthouse(url, { port: chrome.port, output: 'json', logLevel: 'error', ...(headers ? { extraHeaders: headers } : {}) }, formFactor === 'desktop' ? LIGHTHOUSE_DESKTOP_CONFIG : undefined);
             const lhr = run.lhr;
-            mkdirSync(join(outDir, file, '..'), { recursive: true });
-            writeFileSync(join(outDir, file), typeof run.report === 'string' ? run.report : JSON.stringify(lhr));
+            if (outDir) {
+                mkdirSync(join(outDir, file, '..'), { recursive: true });
+                writeFileSync(join(outDir, file), typeof run.report === 'string' ? run.report : JSON.stringify(lhr));
+            }
             const score = (id) => (lhr.categories[id]?.score == null ? null : Math.round(lhr.categories[id].score * 100));
             const metric = (id) => lhr.audits[id]?.numericValue ?? null;
             Object.assign(entry, {
@@ -244,6 +258,7 @@ export async function runLighthouse(targets, outDir, { headers } = {}) {
                 categories: { performance: score('performance'), accessibility: score('accessibility'), bestPractices: score('best-practices'), seo: score('seo') },
                 metrics: { lcp: metric('largest-contentful-paint'), cls: metric('cumulative-layout-shift'), tbt: metric('total-blocking-time'), fcp: metric('first-contentful-paint'), speedIndex: metric('speed-index') },
                 report: file,
+                ...(keepLhr ? { lhr } : {}),
             });
         } catch (error) {
             entry.error = String(error.message ?? error);
