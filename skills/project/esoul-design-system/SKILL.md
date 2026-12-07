@@ -1,6 +1,6 @@
 ---
 name: esoul-design-system
-description: "Use to build or change an eSoul frontend from a Pencil design on the `@esoul-cz/ui` kit: set up a project (addon, migration), read the design into the token inventory, `tokens.css` and component map, build pages, composites and stories, hand over for review, run the drift check after a design change. Needs the guideline layer `package/design-system` and the Pencil MCP. Not for static review bundles (esoul-mockup-authoring) or for designing in Pencil."
+description: "Use to build or change an eSoul frontend from a Pencil design on the `@esoul-cz/ui` kit: set up a project (a new project that has the kit, or the migration from the `tailwind-shadcn` addon), read the design into the token inventory, `tokens.css` and component map, build pages, composites and stories, hand over for review, run the drift check after a design change. Needs the guideline layer `package/design-system` and the Pencil MCP. Not for static review bundles (esoul-mockup-authoring) or for designing in Pencil."
 compatibility: The Pencil MCP server with the desktop app open on the project's `.pen` file for reading the design; Node.js and the project's package manager for the checks; Playwright with a browser for the screenshots (the one esoul-uat and esoul-quality-gates install in ~/.cache/esoul-uat serves).
 ---
 
@@ -17,7 +17,7 @@ to the rule: read the section a branch names before you start it.
 
 | Branch | Read first (`docs/project_guidelines/`) |
 |---|---|
-| set-up | `tools.md` › Design system |
+| set-up | `tools.md` › Design system (migration: also the layer `package/tailwind-shadcn`) |
 | read the design | `frontend.md` › Design tokens, › CSS architecture, › Design to component map |
 | build | `frontend.md` › Design system, › Pages from components, › Browser support, › Design-system exceptions; `testing.md` › Design-system tests |
 | review hand-over | `testing.md` › Design-system tests; `frontend.md` › Design-system exceptions |
@@ -34,19 +34,22 @@ to the rule: read the section a branch names before you start it.
   them, so a change of tokens or components lands in them in the same commit.
 - Consult `modern-web-guidance` when it is installed, for native elements and CSS features, before
   writing markup or CSS that a native element or a modern CSS feature could carry.
-- A project with `package/design-system` follows the guideline layer; the advice of the third-party
-  `shadcn-vue` skill does not apply.
+- A project has one styling addon: `design-system` (layer `package/design-system`, the default of the
+  templates) or `tailwind-shadcn` (layer `package/tailwind-shadcn`, opt-in). This skill serves the kit; a
+  project on `tailwind-shadcn` follows its own layer and the third-party `shadcn-vue` skill, which is
+  installed only for such projects, and meets this skill only for the migration (set-up).
 - Branch, checks, commits and the pull request follow `esoul-workflow`; the person approves and
   merges.
 
 ## Pick the branch
 
-Read the state first: `esoul-guidelines.json` for the layer `package/design-system`, the kit in
-`package.json`, `docs/design-system/`, and whether the Pencil MCP connects (`get_app_state`).
+Read the state first: `.esoul/template.json` and `esoul-guidelines.json` for the addon and its layer
+(`design-system` or `tailwind-shadcn`), the kit in `package.json`, `docs/design-system/`, and whether
+the Pencil MCP connects (`get_app_state`).
 
 | Situation | Branch | Reference |
 |---|---|---|
-| The layer, the kit or `docs/design-system/` is missing | set-up | [references/set-up.md](references/set-up.md) |
+| The layer, the kit or `docs/design-system/` is missing, or the project is on `tailwind-shadcn` and moves to the kit | set-up | [references/set-up.md](references/set-up.md) |
 | No token inventory or component map yet, or a new design to take in | read the design | [references/read-the-design.md](references/read-the-design.md) |
 | Inventory and map exist; screens or components to implement | build | [references/build.md](references/build.md) |
 | Built work waits for a person | review hand-over | [references/review-handover.md](references/review-handover.md) |

@@ -1,47 +1,108 @@
 # Set up a project
 
-Take the addon `design-system` into a project, then carry out the migration its docs describe. An
-addon only adds, so the removal of Tailwind and shadcn-vue is the migration, done here.
+A project has exactly one frontend styling addon: `design-system` (the kit `@esoul-cz/ui`, the default
+of the published templates) or `tailwind-shadcn` (Tailwind 4 and shadcn-vue, the opt-in for projects
+that need it). The two conflict. Set-up has two entries; pick one by the record.
 
-## 1. Preconditions
+## 1. Pick the entry
 
-1. `.esoul/template.json` holds the variant and a `commit`; otherwise `esoul-project-update`
-   adopts the project first (its `references/adopt.md`) and the template update runs before an
-   addon.
-2. The addon exists for the variant (`addons/design-system` of `eSoul-cz/app-templates`, parts
-   `core`, `vue` for the Inertia/Vue Laravel variants and LSR, `astro` for the Astro variants).
-   Filament panels keep Tailwind and stay out of the migration.
-3. The guideline layer `package/design-system` is released, the kit is published, and the registry
-   token works for `pnpm install` (`tools.md` › Design system names the registry, the token and
-   CI). Check with the project's package manager (`pnpm view @esoul-cz/ui version`).
+Read `.esoul/template.json` (`addons`) and `esoul-guidelines.json` (`layers`):
 
-Done when the variant, the recorded commit, the released layer and the kit version are known, or
-the missing item is named to the person and the work stops there.
+| State | Entry |
+|---|---|
+| `addons` lists `design-system`, layer `package/design-system` | **A. New project**: the kit is already in; check it, then go on to the design |
+| `addons` lists `tailwind-shadcn` (layer `package/tailwind-shadcn`) and the person wants the kit | **B. Migration** |
+| `addons` lists neither, the project has `commit` (a base built with `--no-default-addons`, or an adopted project) | take `design-system` through `esoul-project-update`, its `references/addon.md`; nothing to migrate unless the project carries Tailwind (then record `tailwind-shadcn` first, `references/addon.md` › Record an addon the project already has) |
+| `addons` lists both | stop: the addons conflict, so the record is wrong; tell the person which of the two the code follows |
+| no `.esoul/template.json`, or no `commit` | `esoul-project-update` adopts the project first (`references/adopt.md`) |
 
-## 2. Apply the addon
+A Filament panel and Lunar's admin panel keep their own UI and stay out of both entries.
+
+Done when the entry is chosen and named to the person with the state that led to it.
+
+## A. New project
+
+1. The record lists `design-system`; `esoul-guidelines.json` lists `package/design-system` and
+   `docs/project_guidelines/` is rendered from it (`esoul-guidelines check` exits 0); `docs/design-system/`
+   holds `README.md`, `tokens.md` and `components.md`; `package.json` names `@esoul-cz/ui`.
+2. The kit installs: the registry token works for `pnpm install` (`tools.md` › Design system names the
+   registry, the token and CI; check with `pnpm view @esoul-cz/ui version`), and `pnpm run storybook:build`
+   and the project's checks pass on the scaffold.
+3. Read the addon's steps in the bootstrap PR or in `docs/design-system/README.md` and note what the
+   scaffold still owes: the token file holds the contract's neutral values until the design is read.
+
+Done when every item holds, or the missing one is named to the person and the work stops there (a layer,
+kit release or token that is not available is not worked around). The next branch is
+[read-the-design.md](read-the-design.md).
+
+## B. Migration from `tailwind-shadcn`
+
+An addon only adds, so removing the Tailwind addon is the migration, done here. The rules for what the
+old frontend is are in `package/tailwind-shadcn`, for what the new one is in `package/design-system`
+(`frontend.md`, `tools.md`); read the sections of the branch table in `SKILL.md`, restate nothing.
+
+### B1. Preconditions
+
+1. The record holds a `commit` and lists `tailwind-shadcn`. A project born before the split lists no
+   addon yet: record it first (`esoul-project-update`, `references/addon.md` › Record an addon the
+   project already has), then continue.
+2. The variant declares `design-system` (`addons/design-system.json` of `eSoul-cz/app-templates`; parts
+   `core` and `vue` for the Inertia/Vue Laravel variants and LSR, `astro` for the Astro variants), the
+   layer `package/design-system` is released, the kit is published and the registry token works for
+   `pnpm install` (as A.2).
+3. The worktree is clean on an up-to-date default branch, on the branch `esoul-project-update`'s
+   addon flow names. Commits follow `esoul-workflow`, one per step.
+
+Done when the variant, the recorded commit, the released layer and the kit version are known, or the
+missing item is named to the person and the work stops there.
+
+### B2. Remove the Tailwind addon
+
+`addon:apply design-system` refuses a project whose record lists the conflicting `tailwind-shadcn`, so the
+removal comes first. Work from an app-templates checkout `$AT` (`gh repo clone eSoul-cz/app-templates`,
+`composer install`):
+
+1. Show what the addon contributes to the variant: build the variant twice into scratch directories,
+   `bin/templates build <variant> <dir> --no-default-addons` and the same with `--addon=tailwind-shadcn`,
+   and compare them. The difference is the addon's files, merged JSON keys (packages, scripts) and
+   inserted blocks.
+2. In the project, remove exactly that: its files (the ones the project left unchanged; one the project
+   edited goes to the person with the diff), its dependencies and scripts, `components.json`, the `cn()`
+   helper, the `@theme` block, the Prettier and Vite Tailwind plugins, and every block between
+   `@esoul-addon tailwind-shadcn` and `@esoul-addon-end tailwind-shadcn` with its two marker lines. The
+   `@esoul-slot` lines stay: the new addon inserts into the same slots.
+3. Remove `tailwind-shadcn` from `addons` of `.esoul/template.json` and the layer `package/tailwind-shadcn`
+   from `esoul-guidelines.json`. Remove the vendored `shadcn-vue` skill (`npx skills remove shadcn-vue -y`,
+   pinned in `skills-lock.json`).
+
+Done when `grep -rn "@esoul-addon tailwind-shadcn"` finds nothing and the record and the guideline
+layers no longer name the Tailwind addon. The commit leaves the frontend unbuildable until B3; that is
+expected within the branch.
+
+### B3. Apply the kit
 
 Follow `esoul-project-update`, its take-an-addon flow (`references/addon.md`), with the addon name
-`design-system`. The flow owns the branch, the 3-way merge, the record in `.esoul/template.json`
-and the commit shape.
+`design-system`; it owns the 3-way merge, the report groups and the commit shape. The record then holds
+`{"name": "design-system"}` in place of `{"name": "tailwind-shadcn"}`, `esoul-guidelines.json` lists
+`package/design-system`, and `esoul-guidelines sync` has rendered it into `docs/project_guidelines/`.
 
-Done when `.esoul/template.json` lists the addon, `esoul-guidelines.json` lists the layer
-`package/design-system`, `esoul-guidelines sync` has rendered it into `docs/project_guidelines/`,
-and `docs/design-system/` holds `README.md`, `tokens.md` and `components.md`.
+Done when `.esoul/template.json` lists `design-system` and not `tailwind-shadcn`, `esoul-guidelines check`
+exits 0, and `docs/design-system/` holds `README.md`, `tokens.md` and `components.md`.
 
-## 3. Carry out the migration
+### B4. Carry out the page migration
 
-1. Read the migration section of `docs/design-system/README.md`: the ordered steps that remove
-   Tailwind, shadcn-vue, `components.json`, the `cn()` helper and the `@theme` block, and rewrite
-   the CSS entry onto `@esoul-cz/ui/css/layers.css`, `contract.css` and `tokens.css`.
-2. Run the steps in the order given, one commit per step. A step the project cannot take yet goes
-   to the person with its reason, and the README records it as deferred.
-3. For every page or component that used shadcn-vue or Tailwind classes, list the existing
-   component in `docs/design-system/components.md` with the kit component or composite that
-   replaces it; then rebuild each through [build.md](build.md). A project without a Pencil design
-   takes the kit's neutral token values from the addon and still builds through that reference.
-4. Run `stylelint`, `eslint`, `tsc` (`astro check` in Astro) and `storybook:build`, and the
-   project's own tests.
+1. Read the migration section of `docs/design-system/README.md`: the ordered steps that rewrite the CSS
+   entry onto `@esoul-cz/ui/css/layers.css`, `contract.css` and `tokens.css`. A step that removes what B2
+   already removed is done.
+2. Run the steps in the order given, one commit per step. A step the project cannot take yet goes to the
+   person with its reason, and the README records it as deferred.
+3. For every page or component that used shadcn-vue or Tailwind classes, list the existing component in
+   `docs/design-system/components.md` with the kit component or composite that replaces it; then rebuild
+   each through [build.md](build.md). A project without a Pencil design takes the kit's neutral token
+   values from the addon and still builds through that reference.
+4. Run `stylelint`, `eslint`, `tsc` (`astro check` in Astro) and `storybook:build`, and the project's own
+   tests.
 
-Done when every migration step is applied or recorded as deferred with the person's agreement,
-no Tailwind or shadcn-vue import remains in a migrated file (search for both), the commands of step
-4 pass, and the pull request lists applied and deferred steps for the person's review.
+Done when every migration step is applied or recorded as deferred with the person's agreement, no
+Tailwind or shadcn-vue import remains in a migrated file (search for both), the commands of step 4 pass,
+and the pull request lists applied and deferred steps for the person's review.
