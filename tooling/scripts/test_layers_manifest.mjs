@@ -4,7 +4,7 @@ import { existsSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { test } from 'node:test';
-import { groupsForGuidelineLayers, groupsForProjectFiles, layerSources, loadManifest, validateManifest } from '../../lib/layers.mjs';
+import { groupsForGuidelineLayers, groupsForProjectFiles, layerSources, loadManifest, planInstall, resolveSelection, selectionGroups, validateManifest } from '../../lib/layers.mjs';
 
 const root = fileURLToPath(new URL('../..', import.meta.url));
 const manifest = loadManifest(join(root, 'layers.json'));
@@ -44,6 +44,28 @@ test('the shadcn-vue skill is installed only for projects on the tailwind-shadcn
     const byFile = (present) => groupsForProjectFiles(manifest, (file) => present.includes(file)).map((entry) => entry.arg);
     assert.ok(byFile(['components.json']).includes('upstream-core:shadcn-vue'));
     assert.ok(!byFile(['Jenkinsfile', 'package.json']).includes('upstream-core:shadcn-vue'));
+});
+
+test('modern-web-guidance is offered to design-system projects, pinned, and never installed by default', () => {
+    const source = layerSources(manifest, 'upstream-core', { group: 'modern-web-guidance' })[0];
+    assert.equal(source.repo, 'GoogleChrome/modern-web-guidance');
+    assert.match(source.ref, /^v\d+\.\d+\.\d+$/, 'pinned to a release tag like the other third-party sources');
+    assert.deepEqual(source.skills, ['modern-web-guidance']);
+    assert.equal(source.optional, true);
+    // Detected by the kit's layer only: the Tailwind addon and a project without a styling layer are not offered it.
+    assert.ok(groupsForGuidelineLayers(manifest, ['package/design-system']).includes('upstream-core:modern-web-guidance'));
+    for (const layers of [['package/tailwind-shadcn'], ['package/inertia-vue'], ['framework/astro']]) {
+        assert.ok(!groupsForGuidelineLayers(manifest, layers).includes('upstream-core:modern-web-guidance'), layers.join(', '));
+    }
+    const resolved = resolveSelection(manifest, ['upstream-core:modern-web-guidance'], { satisfied: new Set(), withRequires: true });
+    // Offered: the selector lists it unticked.
+    const group = selectionGroups(manifest, resolved, { scope: 'project' }).find((entry) => entry.group === 'modern-web-guidance');
+    assert.deepEqual(group.skills.map((skill) => [skill.name, skill.selected]), [['modern-web-guidance', false]]);
+    // Not installed by default: only `--optional` (or naming the skill) plans the install, at the pinned tag.
+    assert.deepEqual(planInstall(manifest, resolved, { scope: 'project' }), []);
+    const invocations = planInstall(manifest, resolved, { scope: 'project', withOptional: true });
+    assert.equal(invocations.length, 1);
+    assert.ok(invocations[0].args.includes(`${source.repo}@${source.ref}`));
 });
 
 test('the seven layers exist and upstream-core pins mattpocock/skills', () => {

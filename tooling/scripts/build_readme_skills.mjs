@@ -84,7 +84,7 @@ export function renderBlock(root) {
         }
         for (const [group, definition] of Object.entries(layer.groups ?? {})) {
             const detect = definition.detect?.map((entry) => `\`${entry}\``).join(', ');
-            const tag = definition.detectFile ? ` (also installed into a project by \`project init\` ${detect ? `for ${detect} or when it has ` : 'when it has '}a \`${definition.detectFile}\`, if you can read the repository)` : definition.default !== false ? '' : detect ? ` (named explicitly, or by \`project init\` for ${detect})` : ' (on request)';
+            const tag = definition.detectFile ? ` (also installed into a project by \`project init\` ${detect ? `for ${detect} or when it has ` : 'when it has '}a \`${definition.detectFile}\`, if you can read the repository)` : definition.default !== false ? '' : detect ? (definition.sources ?? []).length > 0 && definition.sources.every((source) => source.optional) ? ` (offered, not installed by default: \`project init\` lists it for ${detect}, \`--optional\` installs it)` : ` (named explicitly, or by \`project init\` for ${detect})` : ' (on request)';
             const content = definition.managedBy
                 ? `installed by ${definition.managedBy}, not by the helper`
                 : (definition.sources ?? []).map(sourceText).join('; ');

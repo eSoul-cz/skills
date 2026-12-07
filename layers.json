@@ -220,6 +220,23 @@
             }
           ]
         },
+        "modern-web-guidance": {
+          "description": "GoogleChrome's modern-web-guidance: native elements and modern CSS and DOM features for the markup and CSS of a design-system project. Offered, not installed by default: project init lists it unticked in the skill step; `esoul-skills install upstream-core:modern-web-guidance --optional` installs it. The Baseline Widely rule of package/design-system wins over a newer feature it suggests that the kit has no polyfill for.",
+          "default": false,
+          "detect": [
+            "package/design-system"
+          ],
+          "sources": [
+            {
+              "repo": "GoogleChrome/modern-web-guidance",
+              "ref": "v1.0.4",
+              "skills": [
+                "modern-web-guidance"
+              ],
+              "optional": true
+            }
+          ]
+        },
         "vue-options-api": {
           "default": false,
           "sources": [
