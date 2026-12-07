@@ -30,7 +30,7 @@ On top of the root files and the light-tier docs ([bootstrap.md](../bootstrap.md
    `Jenkinsfile` with the `Checks` stage and the `Guidelines` check, the Dockerfile and the
    Playwright setup; do not rebuild them by hand.
 2. Layers: `general` and `framework/astro` (add `package/*` layers by hand if the site needs
-   them; `package/design-system` comes with the `design-system` addon once released); light projects use the same layers as full ones.
+   them; the styling layer comes with the addon: `package/design-system` with the default `design-system`, `package/tailwind-shadcn` with the opt-in `tailwind-shadcn`); light projects use the same layers as full ones.
 3. Design pipeline: the Pencil `.pen` and client files in LFS; mockup bundle in
    `docs/design_pencil/mockup/` outside LFS, published through `esoul-mockup-authoring`. Tokens
    mirror the Pencil `DS – Foundations` variables (`frontend.md › Design tokens`).
@@ -57,9 +57,10 @@ Optional template capabilities, taken with `addon:apply` ([bootstrap.md](../boot
 | Addon | Variants | Adds |
 |---|---|---|
 | `pulse` | `astro-cms` (root repository) | the `/pulse` nginx location for the CMS backend's Pulse; the backend takes the addon itself ([laravel.md](laravel.md)) |
-| `design-system` | `astro-static`, `astro-cms-frontend`, `astro-ssr` | Takes the kit `@esoul-cz/ui` in place of Tailwind and the `@theme` tokens: token inventory from the Pencil variables, component map and stories by `esoul-design-system`; the migration is manual, the template default stays as it is. Available once the guideline layer `package/design-system` and the kit are released |
+| `design-system` | `astro-static`, `astro-cms-frontend` | **Default**: the kit `@esoul-cz/ui`, a new site has it already (token inventory from the Pencil variables, component map and stories by `esoul-design-system`). Conflicts with `tailwind-shadcn` |
+| `tailwind-shadcn` | `astro-static`, `astro-cms-frontend` | Opt-in: Tailwind 4 and the `@theme` tokens, for sites born before the kit and new ones that still want it. Conflicts with `design-system`; the migration to the kit is `esoul-design-system` › `references/set-up.md` |
 
-The `astro-cms` root repository has no `design-system` addon.
+The `astro-cms` root repository has no styling addon. `astro-ssr` is not in the table above: read its `defaultAddons` in `variants/astro-ssr.json` of app-templates.
 
 ## Development handover checklist
 
@@ -67,7 +68,7 @@ The `astro-cms` root repository has no `design-system` addon.
       `docs/rozhodnuti.md` (or ADRs when `full`).
 - [ ] Jenkins `Checks` stage green on the scaffold (one route) including `esoul-guidelines check`,
       ruleset requires `Jenkins`.
-- [ ] Tokens generated from Pencil; a lint or review rule bans arbitrary Tailwind values.
+- [ ] Tokens generated from Pencil; a lint or review rule bans arbitrary values (stylelint with the kit; arbitrary Tailwind values with `tailwind-shadcn`).
 - [ ] Playwright fixtures (console errors, viewports, hydration helper) and the SEO spec exist.
 - [ ] `docs/plan.md` page/section table filled; `docs/sitemap-a-meta.md` has every route with
       title, description and 301s from the old site.

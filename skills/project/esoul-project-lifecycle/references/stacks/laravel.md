@@ -4,7 +4,7 @@ Laravel application with a CQRS core. The rules live in the guideline layer `fra
 (`architecture.md`, `cqrs.md`, `requests-and-validation.md`, `frontend.md`, `tools.md`,
 `testing.md`, `deployment.md`) plus the package layers the project selects (`package/laravel-inertia`,
 `package/inertia-vue` or, in an existing React project, `package/laravel-inertia-react`, `package/filament`,
-`package/mutation-testing`, `package/test-evidence`, `package/design-system` (with the `design-system` addon, once released), and the engine layer `package/mariadb` or `package/postgres`),
+`package/mutation-testing`, `package/test-evidence`, the styling layer `package/design-system` (the default `design-system` addon) or `package/tailwind-shadcn` (the opt-in `tailwind-shadcn` addon), and the engine layer `package/mariadb` or `package/postgres`),
 rendered into the project's `docs/project_guidelines/`. This profile holds only what bootstrap,
 handover and the pitfalls add. Shops built on Lunar use [lunar.md](lunar.md).
 
@@ -42,7 +42,7 @@ On top of the root files and the docs tree ([bootstrap.md](../bootstrap.md)):
      in `skills-lock.json`, added only with
      `npx skills add <owner/repo> --skill <name> --agent claude-code codex --yes` (the pinned form is in the README).
      Typical set: the Boost-managed `laravel-best-practices`, `wayfinder-development`,
-     `inertia-vue-development` (`inertia-react-development` in an existing React project), `tailwindcss-development`,
+     `inertia-vue-development` (`inertia-react-development` in an existing React project), `tailwindcss-development` (only with `tailwind-shadcn`),
      `testing-best-practices`. The eSoul skills come from `npx @esoul-cz/skills project init`
      (layers `core`, `dev`, `upstream-core`, including `esoul-docs`); add `gitmoji-commit` with
      `npx @esoul-cz/skills install helpers`.
@@ -65,9 +65,10 @@ Optional template capabilities, taken with `addon:apply` ([bootstrap.md](../boot
 |---|---|---|
 | `pulse` | `laravel-inertia`, `laravel-filament`, `laravel-inertia-filament`, `laravel-cms` | Laravel Pulse: dashboard, `pulse:check` worker, `viewPulse` gate (a Filament page in the Filament variants) |
 | `i18n` | `laravel-inertia`, `laravel-inertia-filament`, `laravel-lunar` | Internationalisation on the LSR text catalog (`lang/locales.json`, gettext domains `laravel` and `catalog`), designed in ADR-0007 of esoul-infrastructure; arrives with app-templates |
-| `design-system` | `laravel-inertia`, `laravel-inertia-filament`, `laravel-lunar` | Takes the kit `@esoul-cz/ui` in place of Tailwind and shadcn-vue: token inventory, component map and stories by `esoul-design-system`; the migration is manual, the template default stays Tailwind and shadcn-vue. Available once the guideline layer `package/design-system` and the kit are released; Filament panels keep Tailwind |
+| `design-system` | `laravel-inertia`, `laravel-inertia-filament`, `laravel-lunar` | **Default**: the kit `@esoul-cz/ui`, a new project has it already (token inventory, component map and stories by `esoul-design-system`). Conflicts with `tailwind-shadcn`; Filament panels keep Tailwind |
+| `tailwind-shadcn` | `laravel-inertia`, `laravel-inertia-filament`, `laravel-lunar` | Opt-in: Tailwind 4 and shadcn-vue (`components.json`, `cn()`, `@theme`), the frontend of projects born before the kit and of new ones that still want it. Conflicts with `design-system`; a project moves to the kit by the migration of `esoul-design-system` › `references/set-up.md` |
 
-`laravel-lunar` takes `i18n` and `design-system` (below) but not Pulse. A CMS site takes Pulse's backend part here and its nginx part in the `astro-cms` root repository ([astro.md](astro.md)).
+`laravel-lunar` takes `i18n` and one styling addon (below) but not Pulse. The published template has `design-system` applied; `bin/templates build <variant> --addon=tailwind-shadcn` replaces it for a new project that wants Tailwind (`--no-default-addons` builds the neutral base). A CMS site takes Pulse's backend part here and its nginx part in the `astro-cms` root repository ([astro.md](astro.md)).
 
 ## Development handover checklist
 

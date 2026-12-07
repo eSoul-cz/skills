@@ -3,7 +3,7 @@
 Laravel e-shop on Lunar with an Inertia and Vue storefront; Lunar owns the admin panel. The
 rules live in the guideline layers `framework/laravel` and `package/lunar` (`architecture.md`,
 `testing.md`, `integrations.md`), plus `package/filament` (added by `init` whenever it detects
-`lunarphp/lunar`), `package/laravel-inertia` and `package/inertia-vue` (plus `package/design-system` with the `design-system` addon, once released). Read
+`lunarphp/lunar`), `package/laravel-inertia` and `package/inertia-vue` (plus the styling layer `package/design-system` of the default `design-system` addon, or `package/tailwind-shadcn` of the opt-in `tailwind-shadcn` addon). Read
 [laravel.md](laravel.md) for everything that holds for a Laravel application; this profile adds
 only the Lunar specifics.
 
@@ -29,7 +29,7 @@ only the Lunar specifics.
 
 ## Addons
 
-`i18n` (internationalisation on the LSR text catalog; ADR-0007 of esoul-infrastructure; arrives with app-templates). `design-system` (the kit `@esoul-cz/ui` in place of Tailwind and shadcn-vue, with `esoul-design-system`; available once the guideline layer and the kit are released, not the default; Lunar's admin panel keeps its own UI). Pulse is not offered here. The list is `addons/` of app-templates (README › Addons).
+`i18n` (internationalisation on the LSR text catalog; ADR-0007 of esoul-infrastructure; arrives with app-templates). `design-system` (the kit `@esoul-cz/ui`, the default of the template; a new storefront has it, designed with `esoul-design-system`) or the opt-in `tailwind-shadcn` (Tailwind 4 and shadcn-vue) for a project that needs it; the two conflict, and Lunar's admin panel keeps its own UI in both. Pulse is not offered here. The list is `addons/` of app-templates (README › Addons).
 
 ## Development handover checklist
 
