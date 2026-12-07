@@ -1,6 +1,6 @@
 ---
 name: esoul-quality-gates
-description: Use to check the non-functional quality of a public website or the public part of an eSoul application at any time, not only before launch - Lighthouse and performance budgets, axe accessibility, link prefetch, security headers and the AI-readiness checker (slices AI-01 to AI-06, docs/ai-readiness.md). Reports what fails and what a failing gate blocks. Not the go-live procedure (esoul-website-launch).
+description: Use to check the non-functional quality of a public website or the public part of an eSoul application at any time, not only before launch - Lighthouse and performance budgets, axe accessibility, link prefetch, security headers, the AI-readiness checker (slices AI-01 to AI-06, docs/ai-readiness.md) and the before/after comparison of two builds (sizes, markup, Lighthouse medians). Reports what fails and what a failing gate blocks. Not the go-live procedure (esoul-website-launch).
 compatibility: Node.js 22+; Playwright, Lighthouse and Google Chrome from ~/.cache/esoul-uat for the browser gates.
 ---
 
@@ -8,7 +8,7 @@ compatibility: Node.js 22+; Playwright, Lighthouse and Google Chrome from ~/.cac
 
 A public eSoul site has to be fast, accessible, secure to browse and readable by search engines,
 AI assistants and agents. This skill holds the checks for that, the scripts that run them and the
-rule for what a failing gate does. It owns no project rules: the guidelines
+rule for what a failing gate does (and the before/after comparison of two builds). It owns no project rules: the guidelines
 (`docs/project_guidelines/`: `public-website.md`, the stack's `tools.md`, `deployment.md` and
 `frontend.md`) own what the site must do; the gates verify it. Where no guideline carries a number
 yet, the eSoul default stated here applies.
@@ -17,7 +17,8 @@ yet, the eSoul default stated here applies.
 
 Public pages of a `website`, `website-admin` or `eshop`, and the public part of an `application`
 (landing, marketing, public catalogue). Screens behind a login are out of scope. The product type
-is in `CONTEXT.md › Project profile`.
+is in `CONTEXT.md › Project profile`. The comparison of two builds is not limited to public pages: it also
+reads the assets of a build behind a login (a Vite build directory) and any URL it can reach locally.
 
 ## Pick the gate
 
@@ -28,6 +29,7 @@ is in `CONTEXT.md › Project profile`.
 | Faster navigation | link prefetch | browser network panel | [gates.md](references/gates.md#link-prefetch) |
 | Safe responses | security headers | `curl -sI` against the stack's header list | [gates.md](references/gates.md#security-headers) |
 | Found and read by crawlers and AI assistants | AI readiness | `scripts/ai-readiness.mjs` | [ai-readiness.md](references/ai-readiness.md) |
+| Compare two versions (before and after a frontend change) | sizes, markup, Lighthouse medians, build time | `scripts/compare-builds.mjs` | [compare.md](references/compare.md) |
 
 `web.mjs` in `scripts/` holds the helpers the scripts share; the case-study script of
 `esoul-website-launch` imports it too. The scripts are read-only: they write only the report

@@ -1,0 +1,1207 @@
+#!/usr/bin/env node
+/**
+ * eSoul build comparison: two builds (or two URLs) side by side, A (before) against B (after), with the
+ * absolute and relative delta of every metric. Node >= 22; Lighthouse and Chrome are resolved at runtime
+ * from ~/.cache/esoul-uat. Fully local: a directory is a static build served by a built-in localhost server,
+ * a URL (for an app that needs a server, e.g. `php artisan serve`) is used as is. Never part of CI.
+ *
+ *   compare-builds.mjs --check
+ *   compare-builds.mjs --a <dir|url|report.json> [--b <dir|url|report.json>] [--label-a text] [--label-b text] [--urls file]
+ *       [--runs 5] [--form mobile,desktop] [--out dir] [--json] [--serve-encoding br|gzip|identity]
+ *       [--build-cmd-a cmd] [--build-cwd-a dir] [--build-cmd-b cmd] [--build-cwd-b dir]
+ *
+ * Without --b the run is a snapshot of A (no deltas). A saved report stands in for a side: `--a report.json` takes the
+ * side A of that report (`report.json#b` its side B), so the "after" can be compared with a "before" measured earlier.
+ * --urls has the format of assets/case-study/urls.txt (one URL or path per line, `| slug`, `#` comments); paths
+ * are resolved against each side's own base, so one file lists the pages of both builds. Without it a directory
+ * contributes every .html file (404 pages left out) and a URL its own page. Pages of A and B are paired by path.
+ * --runs 0 skips Lighthouse (static analysis only). --build-cmd-* runs a build command first (cwd --build-cwd-*,
+ * default the current directory) and records its wall time.
+ * Static sizes are measured explicitly (identity fetch, gzip level 9, brotli quality 11): text assets are counted
+ * compressed, binaries (images, fonts) as stored. For Lighthouse the built-in server answers in --serve-encoding
+ * (default br, like production); a URL is measured as its server answers.
+ * Writes report.json and report.md to --out (default ./compare-builds-report). Exit code: 0 = done, 2 = usage/tool error.
+ */
+import { spawnSync } from 'node:child_process';
+import { createServer } from 'node:http';
+import { existsSync, mkdirSync, readFileSync, readdirSync, statSync, writeFileSync } from 'node:fs';
+import { arch, cpus, platform, release, totalmem } from 'node:os';
+import { basename, extname, join, relative, resolve, sep } from 'node:path';
+import { pathToFileURL } from 'node:url';
+import { brotliCompressSync, constants as zc, gzipSync } from 'node:zlib';
+import { INSTALL_LIGHTHOUSE, decodeXml, hasChrome, hasLighthouse, parseUrlsFile, runLighthouse } from './web.mjs';
+
+// ---------------------------------------------------------------------------------------------
+// Metric catalogue
+
+/** Smallest absolute difference that counts as a change, per unit. */
+const MIN_ABS = { bytes: 1, ms: 1, seconds: 0.05, cls: 0.005, score: 1, count: 1, chars: 1, ratio: 0.01 };
+
+const def = (id, label, unit, better = 'lower') => ({ id, label, unit, better });
+
+const sizeSet = (prefix, label) => [def(`${prefix}.raw`, `${label} raw`, 'bytes'), def(`${prefix}.gzip`, `${label} gzip`, 'bytes'), def(`${prefix}.brotli`, `${label} brotli`, 'bytes')];
+
+/** Static metrics of one page (and, as a mean per page, of a whole build). */
+export const STATIC_CATEGORIES = [
+    { id: 'html', title: 'HTML', metrics: sizeSet('html', 'HTML') },
+    {
+        id: 'css',
+        title: 'CSS',
+        metrics: [def('css.files', 'CSS files (linked)', 'count'), ...sizeSet('css', 'CSS'), def('css.inlineCount', 'Inline `<style>` blocks', 'count'), def('css.inlineBytes', 'Inline `<style>` bytes', 'bytes')],
+    },
+    {
+        id: 'js',
+        title: 'JavaScript',
+        metrics: [def('js.files', 'JS files (scripts, module preloads, imports)', 'count'), ...sizeSet('js', 'JS'), def('js.inlineCount', 'Inline `<script>` blocks', 'count'), def('js.inlineBytes', 'Inline `<script>` bytes', 'bytes')],
+    },
+    {
+        id: 'media',
+        title: 'Fonts and images',
+        metrics: [def('fonts.files', 'Font files', 'count'), def('fonts.bytes', 'Font bytes', 'bytes'), def('images.files', 'Image files (img, preload, icons, CSS url())', 'count'), def('images.bytes', 'Image bytes', 'bytes')],
+    },
+    {
+        id: 'transfer',
+        title: 'Page transfer (HTML + everything it references)',
+        metrics: [def('transfer.requests', 'Requests', 'count'), def('transfer.raw', 'Transfer raw', 'bytes'), def('transfer.gzip', 'Transfer gzip', 'bytes'), def('transfer.brotli', 'Transfer brotli', 'bytes')],
+    },
+    {
+        id: 'markup',
+        title: 'Markup (delivered HTML)',
+        metrics: [
+            def('dom.elements', 'DOM elements', 'count'),
+            def('dom.maxDepth', 'Max DOM depth', 'count'),
+            def('class.attrs', 'class attributes', 'count'),
+            def('class.chars', 'class attribute characters', 'chars'),
+            def('class.unique', 'Unique class names (page)', 'count'),
+            def('style.attrs', 'style= attributes', 'count'),
+        ],
+    },
+];
+
+export const SITE_CATEGORY = {
+    id: 'site',
+    title: 'Site-wide (unique files over all pages of each build)',
+    metrics: [
+        def('site.pages', 'Pages analysed', 'count', 'none'),
+        def('site.cssFiles', 'Unique CSS files', 'count'),
+        def('site.cssBrotli', 'Unique CSS brotli', 'bytes'),
+        def('site.jsFiles', 'Unique JS files', 'count'),
+        def('site.jsBrotli', 'Unique JS brotli', 'bytes'),
+        def('site.uniqueClasses', 'Unique class names (all pages)', 'count'),
+    ],
+};
+
+const LH_SCORES = [
+    ['performance', 'Performance score', 'score', 'higher'],
+    ['accessibility', 'Accessibility score', 'score', 'higher'],
+    ['bestPractices', 'Best practices score', 'score', 'higher'],
+    ['seo', 'SEO score', 'score', 'higher'],
+];
+const LH_METRICS = [
+    ['fcp', 'First Contentful Paint', 'ms'],
+    ['lcp', 'Largest Contentful Paint', 'ms'],
+    ['tbt', 'Total Blocking Time', 'ms'],
+    ['cls', 'Cumulative Layout Shift', 'cls'],
+    ['speedIndex', 'Speed Index', 'ms'],
+    ['tti', 'Time to Interactive', 'ms'],
+    ['byteWeight', 'Total byte weight', 'bytes'],
+    ['requests', 'Requests', 'count'],
+    ['domElements', 'DOM elements (rendered)', 'count'],
+    ['domDepth', 'Max DOM depth (rendered)', 'count'],
+    ['unusedCss', 'Unused CSS (Lighthouse; only stylesheets over its threshold)', 'bytes'],
+    ['unusedJs', 'Unused JS (Lighthouse; only scripts over its threshold)', 'bytes'],
+];
+export const LH_IDS = [...LH_SCORES.map((m) => m[0]), ...LH_METRICS.map((m) => m[0])];
+
+export const lighthouseCategory = (form) => ({
+    id: `lh.${form}`,
+    title: `Lighthouse ${form} (median of the runs)`,
+    metrics: [...LH_SCORES.map(([id, label, unit, better]) => def(`lh.${form}.${id}`, label, unit, better)), ...LH_METRICS.map(([id, label, unit]) => def(`lh.${form}.${id}`, label, unit))],
+});
+
+export const FILE_TYPES = ['html', 'css', 'js', 'fonts', 'images', 'other'];
+export const BUILD_CATEGORY = {
+    id: 'build',
+    title: 'Build',
+    metrics: [def('build.seconds', 'Build wall time', 'seconds')],
+};
+const DIR_LABELS = { html: 'HTML', css: 'CSS', js: 'JS', fonts: 'Fonts', images: 'Images', other: 'Other', total: 'Total' };
+export const DIR_CATEGORY = {
+    id: 'dir',
+    title: 'Whole build directory by type (sourcemaps left out; text compressed, binaries as stored)',
+    metrics: [...FILE_TYPES, 'total'].flatMap((t) => [def(`dir.${t}.files`, `${DIR_LABELS[t]} files`, 'count'), ...sizeSet(`dir.${t}`, DIR_LABELS[t])]),
+};
+
+/** Metrics of the one-page-per-row tables. */
+export const PAGE_KEY_METRICS = ['html.brotli', 'css.files', 'css.brotli', 'js.files', 'js.brotli', 'transfer.requests', 'transfer.brotli', 'dom.elements', 'class.attrs', 'class.unique'];
+const PAGE_LH_METRICS = ['performance', 'fcp', 'lcp', 'tbt', 'cls'];
+
+// ---------------------------------------------------------------------------------------------
+// Numbers
+
+export function median(values) {
+    const v = values.filter((x) => Number.isFinite(x)).sort((a, b) => a - b);
+    if (v.length === 0) return null;
+    const mid = v.length >> 1;
+    return v.length % 2 ? v[mid] : (v[mid - 1] + v[mid]) / 2;
+}
+
+export function mean(values) {
+    const v = values.filter((x) => Number.isFinite(x));
+    return v.length ? v.reduce((s, x) => s + x, 0) / v.length : null;
+}
+
+/** { median, min, max, values } of the finite numbers, null when there is none. */
+export function spreadOf(values) {
+    const v = values.filter((x) => Number.isFinite(x));
+    if (v.length === 0) return null;
+    return { median: median(v), min: Math.min(...v), max: Math.max(...v), values: v };
+}
+
+/** B against A: { abs, pct } (pct null when A is 0 or a value is missing). */
+export function delta(a, b) {
+    if (!Number.isFinite(a) || !Number.isFinite(b)) return { abs: null, pct: null };
+    return { abs: b - a, pct: a === 0 ? null : ((b - a) / Math.abs(a)) * 100 };
+}
+
+/** 'better' | 'worse' | 'same' | 'n/a' of B against A for a metric definition; 'n/a' when direction is neutral or a value is missing. */
+export function verdict(definition, a, b) {
+    if (definition.better === 'none') return 'n/a';
+    const { abs, pct } = delta(a, b);
+    if (abs === null) return 'n/a';
+    if (Math.abs(abs) < (MIN_ABS[definition.unit] ?? 1) || (pct !== null && Math.abs(pct) < 1)) return 'same';
+    return (abs < 0) === (definition.better === 'lower') ? 'better' : 'worse';
+}
+
+export function formatValue(unit, value) {
+    if (value === null || value === undefined || !Number.isFinite(value)) return '–';
+    const sign = value < 0 ? '-' : '';
+    const v = Math.abs(value);
+    switch (unit) {
+        case 'bytes':
+            return v >= 1024 ? `${sign}${(v / 1024).toFixed(1)} KiB` : `${sign}${Number.isInteger(v) ? v : v.toFixed(1)} B`;
+        case 'ms':
+            return v >= 1000 ? `${sign}${(v / 1000).toFixed(2)} s` : `${sign}${Math.round(v)} ms`;
+        case 'seconds':
+            return `${sign}${v.toFixed(1)} s`;
+        case 'cls':
+            return `${sign}${v.toFixed(3)}`;
+        case 'ratio':
+            return `${sign}${(v * 100).toFixed(1)} %`;
+        default:
+            return `${sign}${Number.isInteger(v) ? v.toLocaleString('en') : v.toFixed(1)}`;
+    }
+}
+
+export function formatDelta(unit, abs) {
+    if (abs === null) return '–';
+    const text = formatValue(unit, abs);
+    if (/^-?0(\.0+)?( |$)/.test(text)) return text.replace(/^-/, ''); // rounds to zero: no sign
+    return `${abs > 0 ? '+' : ''}${text}`;
+}
+
+export function formatPct(pct) {
+    if (pct === null) return '–';
+    return `${pct > 0 ? '+' : ''}${pct.toFixed(1)} %`;
+}
+
+const VERDICT_MARK = { better: '✓', worse: '✗', same: '=', 'n/a': '' };
+
+// ---------------------------------------------------------------------------------------------
+// Sizes and file types
+
+const TEXT_EXTENSIONS = new Set(['.html', '.htm', '.css', '.js', '.mjs', '.cjs', '.json', '.svg', '.xml', '.txt', '.webmanifest', '.map']);
+const TYPE_BY_EXTENSION = {
+    '.html': 'html',
+    '.htm': 'html',
+    '.css': 'css',
+    '.js': 'js',
+    '.mjs': 'js',
+    '.cjs': 'js',
+    '.woff2': 'fonts',
+    '.woff': 'fonts',
+    '.ttf': 'fonts',
+    '.otf': 'fonts',
+    '.eot': 'fonts',
+    '.png': 'images',
+    '.jpg': 'images',
+    '.jpeg': 'images',
+    '.gif': 'images',
+    '.webp': 'images',
+    '.avif': 'images',
+    '.svg': 'images',
+    '.ico': 'images',
+    '.bmp': 'images',
+    '.map': 'maps',
+};
+const extensionOf = (path) => extname(path.split(/[?#]/)[0]).toLowerCase();
+
+/** html | css | js | fonts | images | maps | other, by file extension. */
+export const classifyPath = (path) => TYPE_BY_EXTENSION[extensionOf(path)] ?? 'other';
+export const isTextPath = (path) => TEXT_EXTENSIONS.has(extensionOf(path));
+
+export const gzipBytes = (buffer) => gzipSync(buffer, { level: 9 });
+export const brotliBytes = (buffer) => brotliCompressSync(buffer, { params: { [zc.BROTLI_PARAM_QUALITY]: 11, [zc.BROTLI_PARAM_SIZE_HINT]: buffer.length } });
+
+/** { raw, gzip, brotli } bytes; a non-compressible file (image, font) counts as stored in all three. */
+export function sizesOf(buffer, compressible = true) {
+    const raw = buffer.length;
+    if (!compressible || raw === 0) return { raw, gzip: raw, brotli: raw };
+    return { raw, gzip: gzipBytes(buffer).length, brotli: brotliBytes(buffer).length };
+}
+
+const addSizes = (list) => list.reduce((s, f) => ({ raw: s.raw + f.raw, gzip: s.gzip + f.gzip, brotli: s.brotli + f.brotli }), { raw: 0, gzip: 0, brotli: 0 });
+
+// ---------------------------------------------------------------------------------------------
+// HTML, CSS and JS analysis
+
+const VOID = new Set(['area', 'base', 'br', 'col', 'embed', 'hr', 'img', 'input', 'link', 'meta', 'param', 'source', 'track', 'wbr']);
+const RAW_TEXT = new Set(['script', 'style', 'textarea', 'title']);
+const AUTO_CLOSE = { li: ['li'], dt: ['dt', 'dd'], dd: ['dt', 'dd'], option: ['option'], tr: ['tr', 'td', 'th'], td: ['td', 'th'], th: ['td', 'th'], p: ['p'] };
+const TAG = /<!--[\s\S]*?-->|<!\[CDATA\[[\s\S]*?\]\]>|<![^>]*>|<\/([a-zA-Z][^\s>/]*)\s*>|<([a-zA-Z][^\s/>]*)((?:"[^"]*"|'[^']*'|[^'">])*)>/g;
+const ATTRIBUTE = /([^\s"'<>/=]+)(?:\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'=<>`]+)))?/g;
+const JS_TYPES = new Set(['', 'module', 'text/javascript', 'application/javascript']);
+
+function attributesOf(text) {
+    const attrs = {};
+    for (const m of text.matchAll(ATTRIBUTE)) {
+        const name = m[1].toLowerCase();
+        if (!(name in attrs)) attrs[name] = decodeXml(m[2] ?? m[3] ?? m[4] ?? '');
+    }
+    return attrs;
+}
+
+function firstSrcset(value) {
+    return (value ?? '').split(',')[0]?.trim().split(/\s+/)[0] || null;
+}
+
+/**
+ * Static analysis of one HTML document: element count and depth (approximate: optional end tags are
+ * handled for li, p, option, table cells and definition lists), class and style attribute statistics, the
+ * inline <style> and <script> blocks and the references to files the page loads.
+ * Returns { elements, maxDepth, classAttrs, classChars, classNames (Set), styleAttrs, inlineStyles: [text],
+ * inlineScripts: [text], refs: [{ type: css | js | fonts | images, url }] }.
+ */
+export function analyzeHtml(html) {
+    const out = { elements: 0, maxDepth: 0, classAttrs: 0, classChars: 0, classNames: new Set(), styleAttrs: 0, inlineStyles: [], inlineScripts: [], refs: [] };
+    const stack = [];
+    const ref = (type, url) => {
+        if (url && !/^(data|javascript|mailto|tel|blob|about):/i.test(url.trim()) && !url.trim().startsWith('#')) out.refs.push({ type, url: url.trim() });
+    };
+    TAG.lastIndex = 0;
+    let m;
+    while ((m = TAG.exec(html))) {
+        if (m[1]) {
+            const name = m[1].toLowerCase();
+            const at = stack.lastIndexOf(name);
+            if (at >= 0) stack.length = at;
+            continue;
+        }
+        if (!m[2]) continue;
+        const name = m[2].toLowerCase();
+        const raw = m[3] ?? '';
+        const attrs = attributesOf(raw);
+        const closes = AUTO_CLOSE[name];
+        while (closes && closes.includes(stack.at(-1))) stack.pop();
+        out.elements++;
+        out.maxDepth = Math.max(out.maxDepth, stack.length + 1);
+        if ('class' in attrs) {
+            out.classAttrs++;
+            out.classChars += attrs.class.length;
+            for (const c of attrs.class.split(/\s+/)) if (c) out.classNames.add(c);
+        }
+        if ('style' in attrs) out.styleAttrs++;
+
+        if (name === 'link') {
+            const rels = (attrs.rel ?? '').toLowerCase().split(/\s+/);
+            const as = (attrs.as ?? '').toLowerCase();
+            if (rels.includes('stylesheet')) ref('css', attrs.href);
+            else if (rels.includes('modulepreload')) ref('js', attrs.href);
+            else if (rels.includes('preload') || rels.includes('prefetch')) ref(as === 'script' ? 'js' : as === 'style' ? 'css' : as === 'font' ? 'fonts' : as === 'image' ? 'images' : null, attrs.href);
+            else if (rels.some((r) => r === 'icon' || r === 'apple-touch-icon' || r === 'shortcut')) ref('images', attrs.href);
+        } else if (name === 'img') {
+            ref('images', attrs.src || firstSrcset(attrs.srcset));
+        } else if (name === 'script' && attrs.src) {
+            ref('js', attrs.src);
+        } else if (name === 'astro-island') {
+            ref('js', attrs['component-url']);
+            ref('js', attrs['renderer-url']);
+        }
+
+        const selfClosed = raw.trimEnd().endsWith('/');
+        if (RAW_TEXT.has(name) && !selfClosed) {
+            const rest = html.slice(TAG.lastIndex);
+            const close = rest.search(new RegExp(`</${name}[\\s>]`, 'i'));
+            const text = close < 0 ? rest : rest.slice(0, close);
+            if (name === 'style' && text.trim()) out.inlineStyles.push(text);
+            if (name === 'script' && !attrs.src && text.trim() && JS_TYPES.has((attrs.type ?? '').toLowerCase())) out.inlineScripts.push(text);
+            TAG.lastIndex += close < 0 ? rest.length : close;
+            continue;
+        }
+        if (!VOID.has(name) && !selfClosed) stack.push(name);
+    }
+    return out;
+}
+
+/** References of a stylesheet: { imports, fonts, images } (relative URLs as written; data: URIs left out). */
+export function analyzeCss(css) {
+    const imports = [...css.matchAll(/@import\s+(?:url\(\s*)?["']?([^"')\s;]+)/gi)].map((m) => m[1]);
+    const urls = (text) => [...text.matchAll(/url\(\s*(["']?)([^)"']*)\1\s*\)/gi)].map((m) => m[2].trim()).filter((u) => u && !/^(data:|#)/i.test(u));
+    const fonts = [];
+    const withoutFaces = css.replace(/@font-face\s*\{([^}]*)\}/gi, (_, body) => {
+        const list = urls(body);
+        const pick = list.find((u) => extensionOf(u) === '.woff2') ?? list[0];
+        if (pick) fonts.push(pick);
+        return '';
+    });
+    const images = [];
+    for (const u of urls(withoutFaces)) (classifyPath(u) === 'fonts' ? fonts : images).push(u);
+    return { imports, fonts, images };
+}
+
+/** Relative static imports of an ES module (import/export ... from "./x.js"); dynamic import() is lazy and left out. */
+export function parseJsImports(code) {
+    const out = [];
+    for (const m of code.matchAll(/\b(?:import|export)\s*(?:[\w$*{}\s,]*?\bfrom\s*)?["']([^"'\n]+)["']/g)) if (/^[./]/.test(m[1])) out.push(m[1]);
+    return out;
+}
+
+const utf8Length = (list) => list.reduce((s, t) => s + Buffer.byteLength(t), 0);
+
+/**
+ * Static analysis of one page through `fetcher(url) -> { status, body: Buffer, finalUrl? }`. `cache` (a Map) holds the
+ * files already measured, so a build is read once. Same-origin files are followed: stylesheets (@import, fonts,
+ * images), scripts and module preloads (static imports), astro islands. Returns
+ * { url, status, html: sizes, files: [{ url, type, raw, gzip, brotli }], missing, external, metrics, classNames }.
+ */
+export async function analyzePage(pageUrl, { fetcher, cache = new Map() }) {
+    const response = await fetcher(pageUrl);
+    if (response.status >= 400) return { url: pageUrl, status: response.status, error: `HTTP ${response.status}` };
+    const finalUrl = response.finalUrl ?? pageUrl;
+    const origin = new URL(finalUrl).origin;
+    const html = response.body.toString('utf8');
+    const doc = analyzeHtml(html);
+    const htmlSizes = sizesOf(response.body);
+
+    const files = new Map();
+    const missing = [];
+    const external = new Set();
+    const queue = doc.refs.map((r) => ({ ...r, base: finalUrl }));
+    for (const style of doc.inlineStyles) for (const [type, key] of [['css', 'imports'], ['fonts', 'fonts'], ['images', 'images']]) for (const u of analyzeCss(style)[key]) queue.push({ type, url: u, base: finalUrl });
+
+    const load = (url, type) => {
+        if (!cache.has(url)) {
+            cache.set(
+                url,
+                (async () => {
+                    const res = await fetcher(url);
+                    if (res.status >= 400) return { status: res.status };
+                    const compressible = isTextPath(url) || type === 'css' || type === 'js';
+                    const asset = { status: res.status, sizes: sizesOf(res.body, compressible), children: [] };
+                    if (type === 'css') {
+                        const refs = analyzeCss(res.body.toString('utf8'));
+                        asset.children = [...refs.imports.map((u) => ({ type: 'css', url: u })), ...refs.fonts.map((u) => ({ type: 'fonts', url: u })), ...refs.images.map((u) => ({ type: 'images', url: u }))];
+                    } else if (type === 'js') {
+                        asset.children = parseJsImports(res.body.toString('utf8')).map((u) => ({ type: 'js', url: u }));
+                    }
+                    return asset;
+                })(),
+            );
+        }
+        return cache.get(url);
+    };
+
+    while (queue.length) {
+        const item = queue.shift();
+        let url;
+        try {
+            url = new URL(item.url, item.base);
+        } catch {
+            continue;
+        }
+        if (!/^https?:$/.test(url.protocol)) continue;
+        url.hash = '';
+        if (url.origin !== origin) {
+            external.add(url.href);
+            continue;
+        }
+        if (files.has(url.href) || !item.type) continue;
+        const asset = await load(url.href, item.type);
+        if (asset.status >= 400) {
+            missing.push(url.href);
+            files.set(url.href, null);
+            continue;
+        }
+        files.set(url.href, { url: url.pathname + url.search, type: item.type, ...asset.sizes });
+        for (const child of asset.children) queue.push({ ...child, base: url.href });
+    }
+
+    const list = [...files.values()].filter(Boolean);
+    const of = (type) => list.filter((f) => f.type === type);
+    const css = of('css');
+    const js = of('js');
+    const cssSizes = addSizes(css);
+    const jsSizes = addSizes(js);
+    const rest = addSizes(list.filter((f) => f.type !== 'css' && f.type !== 'js'));
+    const total = addSizes([htmlSizes, cssSizes, jsSizes, rest]);
+    const metrics = {
+        'html.raw': htmlSizes.raw,
+        'html.gzip': htmlSizes.gzip,
+        'html.brotli': htmlSizes.brotli,
+        'css.files': css.length,
+        'css.raw': cssSizes.raw,
+        'css.gzip': cssSizes.gzip,
+        'css.brotli': cssSizes.brotli,
+        'css.inlineCount': doc.inlineStyles.length,
+        'css.inlineBytes': utf8Length(doc.inlineStyles),
+        'js.files': js.length,
+        'js.raw': jsSizes.raw,
+        'js.gzip': jsSizes.gzip,
+        'js.brotli': jsSizes.brotli,
+        'js.inlineCount': doc.inlineScripts.length,
+        'js.inlineBytes': utf8Length(doc.inlineScripts),
+        'fonts.files': of('fonts').length,
+        'fonts.bytes': addSizes(of('fonts')).raw,
+        'images.files': of('images').length,
+        'images.bytes': addSizes(of('images')).raw,
+        'transfer.requests': 1 + list.length,
+        'transfer.raw': total.raw,
+        'transfer.gzip': total.gzip,
+        'transfer.brotli': total.brotli,
+        'dom.elements': doc.elements,
+        'dom.maxDepth': doc.maxDepth,
+        'class.attrs': doc.classAttrs,
+        'class.chars': doc.classChars,
+        'class.unique': doc.classNames.size,
+        'style.attrs': doc.styleAttrs,
+    };
+    const page = { url: pageUrl, status: response.status, html: htmlSizes, files: list, missing, external: [...external], metrics };
+    Object.defineProperty(page, 'classNames', { value: doc.classNames, enumerable: false });
+    return page;
+}
+
+// ---------------------------------------------------------------------------------------------
+// Build directories
+
+export function walkFiles(root) {
+    const out = [];
+    const visit = (dir) => {
+        for (const entry of readdirSync(dir, { withFileTypes: true })) {
+            const path = join(dir, entry.name);
+            if (entry.isDirectory()) visit(path);
+            else if (entry.isFile()) out.push(path);
+        }
+    };
+    visit(root);
+    return out.sort();
+}
+
+/** Metrics `dir.<type>.files|raw|gzip|brotli` of a build directory (sourcemaps left out of the total). */
+export function directoryMetrics(root, files = walkFiles(root)) {
+    const groups = Object.fromEntries([...FILE_TYPES, 'total'].map((t) => [t, []]));
+    for (const path of files) {
+        const type = classifyPath(path);
+        if (type === 'maps') continue;
+        const sizes = sizesOf(readFileSync(path), isTextPath(path));
+        groups[type].push(sizes);
+        groups.total.push(sizes);
+    }
+    const metrics = {};
+    for (const [type, list] of Object.entries(groups)) {
+        const s = addSizes(list);
+        metrics[`dir.${type}.files`] = list.length;
+        metrics[`dir.${type}.raw`] = s.raw;
+        metrics[`dir.${type}.gzip`] = s.gzip;
+        metrics[`dir.${type}.brotli`] = s.brotli;
+    }
+    return metrics;
+}
+
+const VITE_KINDS = [['css', 'CSS'], ['js', 'JS'], ['lazyCss', 'lazy CSS (dynamic imports)'], ['lazyJs', 'lazy JS (dynamic imports)']];
+
+/**
+ * Vite manifest: per entry the CSS and JS it loads (own file, static imports, their CSS) and, as lazy, what only its
+ * dynamic imports reach (page chunks), raw/gzip/brotli. `sizeOf(file) -> { raw, gzip, brotli } | null` reads a built
+ * file. Returns { [entry]: { css, js, lazyCss, lazyJs: { files, raw, gzip, brotli } } }.
+ */
+export function analyzeViteManifest(manifest, sizeOf) {
+    const collect = (name, dynamic) => {
+        const seen = new Set();
+        const css = new Set();
+        const js = new Set();
+        const walk = (key) => {
+            const c = manifest[key];
+            if (!c || seen.has(key)) return;
+            seen.add(key);
+            if (c.file) (extensionOf(c.file) === '.css' ? css : js).add(c.file);
+            for (const f of c.css ?? []) css.add(f);
+            for (const k of c.imports ?? []) walk(k);
+            if (dynamic) for (const k of c.dynamicImports ?? []) walk(k);
+        };
+        walk(name);
+        return { css, js };
+    };
+    const measure = (set) => ({ files: set.size, ...addSizes([...set].map((f) => sizeOf(f) ?? { raw: 0, gzip: 0, brotli: 0 })) });
+    const result = {};
+    for (const [name, chunk] of Object.entries(manifest)) {
+        if (!chunk.isEntry) continue;
+        const eager = collect(name, false);
+        const all = collect(name, true);
+        const lazy = (kind) => new Set([...all[kind]].filter((f) => !eager[kind].has(f)));
+        result[name] = { css: measure(eager.css), js: measure(eager.js), lazyCss: measure(lazy('css')), lazyJs: measure(lazy('js')) };
+    }
+    return result;
+}
+
+export function viteMetrics(entries) {
+    const metrics = {};
+    for (const [name, e] of Object.entries(entries)) {
+        for (const [kind] of VITE_KINDS) {
+            metrics[`vite.${name}.${kind}.files`] = e[kind].files;
+            for (const enc of ['raw', 'gzip', 'brotli']) metrics[`vite.${name}.${kind}.${enc}`] = e[kind][enc];
+        }
+    }
+    return metrics;
+}
+
+const VITE_MANIFESTS = ['.vite/manifest.json', 'manifest.json'];
+
+function viteOf(root) {
+    const file = VITE_MANIFESTS.map((f) => join(root, f)).find(existsSync);
+    if (!file) return null;
+    const manifest = JSON.parse(readFileSync(file, 'utf8'));
+    const entries = analyzeViteManifest(manifest, (f) => {
+        const path = join(root, f);
+        return existsSync(path) ? sizesOf(readFileSync(path), isTextPath(path)) : null;
+    });
+    return Object.keys(entries).length ? entries : null;
+}
+
+/** Pages of a build directory: every .html file as its URL path; 404 pages left out. */
+export function discoverPages(root) {
+    const paths = [];
+    for (const file of walkFiles(root)) {
+        if (!/\.html?$/i.test(file)) continue;
+        const rel = relative(root, file).split(sep).join('/');
+        if (/(^|\/)404(\/index)?\.html?$/i.test(rel)) continue;
+        paths.push(`/${rel.replace(/(^|\/)index\.html?$/i, '$1')}`.replace(/\.html?$/i, ''));
+    }
+    return paths.sort();
+}
+
+// ---------------------------------------------------------------------------------------------
+// Static server
+
+const MIME = {
+    '.html': 'text/html; charset=utf-8',
+    '.htm': 'text/html; charset=utf-8',
+    '.css': 'text/css; charset=utf-8',
+    '.js': 'text/javascript; charset=utf-8',
+    '.mjs': 'text/javascript; charset=utf-8',
+    '.json': 'application/json; charset=utf-8',
+    '.map': 'application/json; charset=utf-8',
+    '.svg': 'image/svg+xml',
+    '.xml': 'application/xml; charset=utf-8',
+    '.txt': 'text/plain; charset=utf-8',
+    '.webmanifest': 'application/manifest+json',
+    '.woff2': 'font/woff2',
+    '.woff': 'font/woff',
+    '.ttf': 'font/ttf',
+    '.otf': 'font/otf',
+    '.png': 'image/png',
+    '.jpg': 'image/jpeg',
+    '.jpeg': 'image/jpeg',
+    '.gif': 'image/gif',
+    '.webp': 'image/webp',
+    '.avif': 'image/avif',
+    '.ico': 'image/x-icon',
+    '.pdf': 'application/pdf',
+};
+
+/**
+ * Serves a build directory on 127.0.0.1 (random port): `/x` finds `x`, `x.html` or `x/index.html` (a directory without
+ * the trailing slash is redirected to it). Answers in `encoding` ('identity' | 'gzip' | 'br') when the client accepts it
+ * and the file is text, else as stored. Returns { origin, close, warm } (`warm` compresses every text file ahead).
+ */
+export async function startStaticServer(root, { encoding = 'identity' } = {}) {
+    const base = resolve(root);
+    const compressed = new Map();
+    const encode = (path, buffer) => {
+        if (!compressed.has(path)) compressed.set(path, encoding === 'br' ? brotliBytes(buffer) : gzipBytes(buffer));
+        return compressed.get(path);
+    };
+    const locate = (pathname) => {
+        const target = resolve(base, `.${decodeURIComponent(pathname)}`);
+        if (target !== base && !target.startsWith(base + sep)) return null;
+        const isFile = (p) => existsSync(p) && statSync(p).isFile();
+        if (isFile(target)) return { path: target };
+        if (existsSync(target) && statSync(target).isDirectory()) {
+            if (!pathname.endsWith('/')) return { redirect: `${pathname}/` };
+            return isFile(join(target, 'index.html')) ? { path: join(target, 'index.html') } : null;
+        }
+        return isFile(`${target}.html`) ? { path: `${target}.html` } : null;
+    };
+    const server = createServer((req, res) => {
+        try {
+            const url = new URL(req.url ?? '/', 'http://localhost');
+            const found = locate(url.pathname);
+            if (!found) {
+                res.writeHead(404, { 'content-type': 'text/plain' }).end('Not found');
+                return;
+            }
+            if (found.redirect) {
+                res.writeHead(301, { location: found.redirect + url.search }).end();
+                return;
+            }
+            let body = readFileSync(found.path);
+            const headers = { 'content-type': MIME[extensionOf(found.path)] ?? 'application/octet-stream', 'cache-control': 'no-cache' };
+            const accepts = String(req.headers['accept-encoding'] ?? '');
+            const want = encoding === 'br' ? 'br' : encoding === 'gzip' ? 'gzip' : null;
+            if (want && isTextPath(found.path) && new RegExp(`\\b${want}\\b`).test(accepts)) {
+                body = encode(found.path, body);
+                headers['content-encoding'] = want;
+                headers.vary = 'Accept-Encoding';
+            }
+            headers['content-length'] = body.length;
+            res.writeHead(200, headers).end(req.method === 'HEAD' ? undefined : body);
+        } catch (error) {
+            res.writeHead(500, { 'content-type': 'text/plain' }).end(String(error.message ?? error));
+        }
+    });
+    await new Promise((ok) => server.listen(0, '127.0.0.1', ok));
+    const { port } = server.address();
+    return {
+        origin: `http://127.0.0.1:${port}`,
+        warm: () => {
+            if (encoding === 'identity') return;
+            for (const file of walkFiles(base)) if (isTextPath(file)) encode(file, readFileSync(file));
+        },
+        close: () => new Promise((ok) => {
+            server.closeAllConnections?.();
+            server.close(ok);
+        }),
+    };
+}
+
+/** Fetcher of the static analysis: explicit identity encoding, redirects followed. */
+export async function httpFetcher(url) {
+    const res = await fetch(url, { headers: { 'accept-encoding': 'identity' }, redirect: 'follow' });
+    return { status: res.status, body: Buffer.from(await res.arrayBuffer()), finalUrl: res.url || url };
+}
+
+// ---------------------------------------------------------------------------------------------
+// Lighthouse
+
+/** Metrics of one Lighthouse result (`lhr`): scores 0-100, times in ms, bytes, counts; null where the audit is missing. */
+export function summarizeLhr(lhr) {
+    const audit = (id) => lhr.audits?.[id];
+    const numeric = (id) => audit(id)?.numericValue ?? null;
+    const score = (id) => (lhr.categories?.[id]?.score == null ? null : Math.round(lhr.categories[id].score * 100));
+    const dom = (name) => {
+        const item = (audit('dom-size')?.details?.items ?? []).find((i) => i.statistic === name);
+        const value = item?.value;
+        return (typeof value === 'object' ? value?.value : value) ?? null;
+    };
+    const wasted = (id) => {
+        const items = audit(id)?.details?.items;
+        return Array.isArray(items) ? items.reduce((s, i) => s + (i.wastedBytes ?? 0), 0) : audit(id) ? 0 : null;
+    };
+    const requests = audit('network-requests')?.details?.items;
+    return {
+        performance: score('performance'),
+        accessibility: score('accessibility'),
+        bestPractices: score('best-practices'),
+        seo: score('seo'),
+        fcp: numeric('first-contentful-paint'),
+        lcp: numeric('largest-contentful-paint'),
+        tbt: numeric('total-blocking-time'),
+        cls: numeric('cumulative-layout-shift'),
+        speedIndex: numeric('speed-index'),
+        tti: numeric('interactive'),
+        byteWeight: numeric('total-byte-weight'),
+        requests: Array.isArray(requests) ? requests.length : null,
+        domElements: dom('Total DOM Elements'),
+        domDepth: dom('Maximum DOM Depth'),
+        unusedCss: wasted('unused-css-rules'),
+        unusedJs: wasted('unused-javascript'),
+    };
+}
+
+/** Per metric { median, min, max, values } over the runs ([summarizeLhr result]); metrics without a value are left out. */
+export function aggregateRuns(runs) {
+    const out = {};
+    for (const id of LH_IDS) {
+        const s = spreadOf(runs.map((r) => r[id]));
+        if (s) out[id] = s;
+    }
+    return out;
+}
+
+// ---------------------------------------------------------------------------------------------
+// Comparison
+
+/** Path key that pairs a page of A with its page in B: pathname + search, no trailing slash. */
+export function pageKey(url) {
+    const u = new URL(url);
+    const path = u.pathname.length > 1 ? u.pathname.replace(/\/+$/, '') : u.pathname;
+    return path + u.search;
+}
+
+/** Pairs the pages of two sides by path; two single pages with different paths are paired as they are. Returns { matched: [{ key, a, b }], onlyA, onlyB }. */
+export function pairPages(pagesA, pagesB) {
+    const byKeyB = new Map(pagesB.map((p) => [p.key, p]));
+    const matched = [];
+    const usedB = new Set();
+    for (const a of pagesA) {
+        const b = byKeyB.get(a.key);
+        if (b) {
+            matched.push({ key: a.key, a, b });
+            usedB.add(b.key);
+        }
+    }
+    if (matched.length === 0 && pagesA.length === 1 && pagesB.length === 1) {
+        const [a] = pagesA;
+        const [b] = pagesB;
+        return { matched: [{ key: a.key === b.key ? a.key : `${a.key} ↔ ${b.key}`, a, b }], onlyA: [], onlyB: [] };
+    }
+    return { matched, onlyA: pagesA.filter((a) => !matched.some((m) => m.a === a)), onlyB: pagesB.filter((b) => !usedB.has(b.key)) };
+}
+
+/** Mean of every metric id over flat metric bags (missing values skipped). */
+export function meanMetrics(bags) {
+    const ids = new Set(bags.flatMap((b) => Object.keys(b)));
+    const out = {};
+    for (const id of ids) {
+        const m = mean(bags.map((b) => b[id]));
+        if (m !== null) out[id] = m;
+    }
+    return out;
+}
+
+/** One comparison table per category: [{ id, title, rows: [{ id, label, unit, better, a, b, abs, pct, verdict }] }]; categories without a value on either side are dropped. */
+export function compareCategories(categories, metricsA, metricsB, spreadA = {}, spreadB = {}) {
+    const out = [];
+    for (const category of categories) {
+        const rows = [];
+        for (const d of category.metrics) {
+            const a = metricsA[d.id] ?? null;
+            const b = metricsB[d.id] ?? null;
+            if (a === null && b === null) continue;
+            rows.push({ ...d, a, b, ...delta(a, b), verdict: verdict(d, a, b), spreadA: spreadA[d.id] ?? null, spreadB: spreadB[d.id] ?? null });
+        }
+        if (rows.length) out.push({ id: category.id, title: category.title, rows });
+    }
+    return out;
+}
+
+/** The biggest changes by relative delta: { better: [rows], worse: [rows] }; neutral, unchanged and zero-based metrics left out. */
+export function biggestDeltas(tables, limit = 6) {
+    const seen = new Set();
+    const rows = tables
+        .flatMap((t) => t.rows)
+        .filter((r) => r.pct !== null && (r.verdict === 'better' || r.verdict === 'worse') && (!r.id.startsWith('dir.') || r.id.startsWith('dir.total.')))
+        .filter((r) => !seen.has(`${r.label}|${r.a}|${r.b}`) && seen.add(`${r.label}|${r.a}|${r.b}`));
+    const top = (v) => rows.filter((r) => r.verdict === v).sort((x, y) => Math.abs(y.pct) - Math.abs(x.pct)).slice(0, limit);
+    return { better: top('better'), worse: top('worse') };
+}
+
+// ---------------------------------------------------------------------------------------------
+// Markdown
+
+const cell = (value) => String(value).replace(/\|/g, '\\|');
+
+function spreadText(row, side) {
+    const s = side === 'a' ? row.spreadA : side === 'b' ? row.spreadB : row.spread;
+    return s && s.values.length > 1 ? ` (${formatValue(row.unit, s.min)}–${formatValue(row.unit, s.max)})` : '';
+}
+
+export function renderTable(rows, { spread = false } = {}) {
+    const lines = ['| Metric | A | B | Δ | Δ % | |', '|---|--:|--:|--:|--:|:-:|'];
+    for (const r of rows) {
+        lines.push(`| ${cell(r.label)} | ${formatValue(r.unit, r.a)}${spread ? spreadText(r, 'a') : ''} | ${formatValue(r.unit, r.b)}${spread ? spreadText(r, 'b') : ''} | ${formatDelta(r.unit, r.abs)} | ${formatPct(r.pct)} | ${VERDICT_MARK[r.verdict]} |`);
+    }
+    return lines.join('\n');
+}
+
+export function renderSnapshotTable(rows) {
+    return ['| Metric | Value |', '|---|--:|', ...rows.map((r) => `| ${cell(r.label)} | ${formatValue(r.unit, r.value)}${spreadText(r, 'value')} |`)].join('\n');
+}
+
+/** A table of all pages of a snapshot: one row per page, the page metrics as columns. */
+export function renderPageGrid(pages, definitions) {
+    const lines = [`| Page | ${definitions.map((d) => cell(d.label)).join(' | ')} |`, `|---|${definitions.map(() => '--:').join('|')}|`];
+    for (const p of pages) lines.push(`| ${cell(p.key)} | ${definitions.map((d) => formatValue(d.unit, p.metrics[d.id] ?? null)).join(' | ')} |`);
+    return lines.join('\n');
+}
+
+function summaryLines({ better, worse }, labelA, labelB) {
+    const line = (r) => `- ${r.label}: ${formatValue(r.unit, r.a)} → ${formatValue(r.unit, r.b)} (${formatPct(r.pct)})`;
+    const out = [`Deltas are ${labelB} (B) against ${labelA} (A); ✓ = B better, ✗ = B worse, = = no change.`, ''];
+    out.push('**Biggest improvements in B**', '', ...(better.length ? better.map(line) : ['- none']), '', '**Biggest regressions in B**', '', ...(worse.length ? worse.map(line) : ['- none']));
+    return out;
+}
+
+const describeSide = (name, s) => {
+    const parts = [`${s.source} (${s.kind}), ${s.pages} page(s)`];
+    if (s.buildCommand) parts.push(`built with \`${s.buildCommand}\``);
+    if (s.measured) parts.push(`measured ${s.measured.generatedAt.slice(0, 10)}${s.measured.environment?.node ? ` on Node ${s.measured.environment.node}` : ''}`);
+    return `- ${name}: ${parts.join(', ')}`;
+};
+
+/** The whole report.md from the report object built by `buildReport`. */
+export function renderMarkdown(report) {
+    const { labels, settings, environment, tables, pages, sides, notes } = report;
+    const snapshot = report.mode === 'snapshot';
+    const L = [`# ${snapshot ? `${labels.a} (snapshot)` : `${labels.a} vs ${labels.b}`}`, ''];
+    L.push(snapshot ? `Generated ${report.generatedAt} by compare-builds.mjs. Values are means per page over all pages; Lighthouse values are medians of the runs, the range in parentheses.` : `Generated ${report.generatedAt} by compare-builds.mjs. A = **${labels.a}** (before), B = **${labels.b}** (after).`, '');
+    L.push('## Summary', '');
+    if (snapshot) L.push(...report.highlights.map((r) => `- ${r.label}: ${formatValue(r.unit, r.value)}`), '');
+    else L.push(...summaryLines(report.biggest, labels.a, labels.b), '');
+    L.push('## Setup', '', describeSide('A', sides.a));
+    if (sides.b) L.push(describeSide('B', sides.b));
+    L.push(`- Basis of the means: ${report.basis}`);
+    L.push(`- Lighthouse: ${settings.runs > 0 ? `${settings.runs} run(s) per page and form factor (${settings.forms.join(', ')}), median; range of the runs in parentheses` : 'not run'}${settings.serveEncoding ? `; built-in server answers in ${settings.serveEncoding}` : ''}`);
+    L.push(`- Environment: ${environment.machine}; Node ${environment.node}${environment.chrome ? `; ${environment.chrome}` : ''}${environment.lighthouse ? `; Lighthouse ${environment.lighthouse}` : ''}`);
+    for (const [form, text] of Object.entries(environment.throttling ?? {})) L.push(`- Lighthouse ${form} throttling: ${text}`);
+    L.push('- Static sizes: text assets gzip (level 9) and brotli (quality 11) of each file; images and fonts as stored; page transfer = HTML + every same-origin file it references (stylesheets with @import, fonts and images, scripts with static imports, module preloads, astro islands).', '');
+    for (const n of notes) L.push(`> ${n}`, '');
+    for (const t of tables) L.push(`## ${t.title}`, '', snapshot ? renderSnapshotTable(t.rows) : renderTable(t.rows, { spread: t.id.startsWith('lh.') }), '');
+    if (snapshot && pages.list.length) {
+        L.push('## Pages', '', renderPageGrid(pages.list, report.pageDefinitions), '');
+    } else if (pages.matched?.length) {
+        L.push('## Pages', '');
+        for (const p of pages.matched) L.push(`### ${p.key}`, '', renderTable(p.rows, { spread: true }), '');
+    }
+    for (const [name, list] of [['A', pages.onlyA ?? []], ['B', pages.onlyB ?? []]]) {
+        if (list.length) L.push(`## Pages only in ${name}`, '', ...list.map((p) => `- ${p.key}${p.error ? ` (${p.error})` : ''}`), '');
+    }
+    return `${L.join('\n').trimEnd()}\n`;
+}
+
+// ---------------------------------------------------------------------------------------------
+// Report
+
+/** Metric ids of the form factors a side has Lighthouse values for. */
+export const formsOf = (...sides) => ['mobile', 'desktop'].filter((f) => sides.some((s) => s && (Object.keys(s.metrics ?? {}).some((k) => k.startsWith(`lh.${f}.`)) || s.pages.some((p) => Object.keys(p.metrics ?? {}).some((k) => k.startsWith(`lh.${f}.`))))));
+
+/** Dynamic category of the Vite entries found in the site-level metrics of both sides (`vite.<entry>.<css|js>.<files|raw|gzip|brotli>`). */
+export function viteCategory(...bags) {
+    const names = new Set();
+    for (const bag of bags) for (const id of Object.keys(bag ?? {})) if (id.startsWith('vite.') && /\.(css|js|lazyCss|lazyJs)\.files$/.test(id)) names.add(id.slice(5, id.lastIndexOf('.', id.lastIndexOf('.') - 1)));
+    if (names.size === 0) return null;
+    return {
+        id: 'vite',
+        title: 'Vite manifest entries (own file, static imports and their CSS; lazy = reached only by dynamic imports)',
+        metrics: [...names].sort().flatMap((n) => VITE_KINDS.flatMap(([k, label]) => [def(`vite.${n}.${k}.files`, `${n} ${label} files`, 'count'), ...['raw', 'gzip', 'brotli'].map((e) => def(`vite.${n}.${k}.${e}`, `${n} ${label} ${e}`, 'bytes'))])),
+    };
+}
+
+const HIGHLIGHTS = ['html.brotli', 'css.brotli', 'js.brotli', 'transfer.brotli', 'transfer.requests', 'dom.elements', 'class.attrs', 'class.unique'];
+
+/**
+ * Report of one side (`b` null: a snapshot) or two. `a` and `b` are side data: { label, source, kind, build, warnings,
+ * metrics (site level), pages: [{ key, url, error?, metrics, spread }] } as `sideData` builds them (and report.json keeps them).
+ */
+export function buildReport({ a, b = null, settings, environment, generatedAt = new Date().toISOString() }) {
+    const forms = formsOf(a, b);
+    const categories = [...STATIC_CATEGORIES, SITE_CATEGORY, ...forms.map(lighthouseCategory), BUILD_CATEGORY, DIR_CATEGORY];
+    const vite = viteCategory(a.metrics, b?.metrics);
+    if (vite) categories.push(vite);
+    const ok = (side) => side.pages.filter((p) => !p.error);
+    const failed = (side) => side.pages.filter((p) => p.error);
+    const pairing = b ? pairPages(ok(a), ok(b)) : null;
+    const paired = Boolean(pairing?.matched.length);
+    const sideMetrics = (side, pages) => ({ ...meanMetrics(pages.map((p) => p.metrics)), ...side.metrics, ...(side.build ? { 'build.seconds': side.build.seconds } : {}) });
+    const base = {
+        tool: 'compare-builds.mjs',
+        generatedAt,
+        mode: b ? 'comparison' : 'snapshot',
+        labels: { a: a.label, b: b?.label ?? null },
+        settings,
+        environment,
+        sides: { a: describeData(a), b: b ? describeData(b) : null },
+        data: { a, b },
+    };
+    const notes = [...a.warnings.map((w) => `A: ${w}`), ...(b?.warnings ?? []).map((w) => `B: ${w}`)];
+
+    if (!b) {
+        const metrics = sideMetrics(a, ok(a));
+        const spread = {};
+        const tables = categories.map((c) => ({ id: c.id, title: c.title, rows: c.metrics.filter((d) => metrics[d.id] !== undefined).map((d) => ({ ...d, value: metrics[d.id], spread: null })) })).filter((t) => t.rows.length);
+        const defs = [...STATIC_CATEGORIES.flatMap((c) => c.metrics), ...forms.flatMap((f) => lighthouseCategory(f).metrics)];
+        const pageDefinitions = [...PAGE_KEY_METRICS, ...forms.flatMap((f) => PAGE_LH_METRICS.map((m) => `lh.${f}.${m}`))].map((id) => defs.find((d) => d.id === id));
+        return {
+            ...base,
+            basis: `mean per page over ${ok(a).length} page(s)`,
+            notes,
+            highlights: HIGHLIGHTS.map((id) => defs.find((d) => d.id === id)).filter((d) => metrics[d.id] !== undefined).map((d) => ({ ...d, value: metrics[d.id] })),
+            tables,
+            pageDefinitions,
+            pages: { list: ok(a).map((p) => ({ key: p.key, metrics: p.metrics })), onlyA: failed(a).map((p) => ({ key: p.key, error: p.error })) },
+        };
+    }
+
+    const basisA = paired ? pairing.matched.map((m) => m.a) : ok(a);
+    const basisB = paired ? pairing.matched.map((m) => m.b) : ok(b);
+    const tables = compareCategories(categories, sideMetrics(a, basisA), sideMetrics(b, basisB));
+    const pageDefs = [...STATIC_CATEGORIES.flatMap((c) => c.metrics), ...forms.flatMap((f) => lighthouseCategory(f).metrics)];
+    const pageIds = [...PAGE_KEY_METRICS, ...forms.flatMap((f) => PAGE_LH_METRICS.map((m) => `lh.${f}.${m}`))];
+    const matched = (pairing.matched ?? []).map((p) => {
+        const [table] = compareCategories([{ id: 'page', title: p.key, metrics: pageIds.map((id) => pageDefs.find((d) => d.id === id)) }], p.a.metrics, p.b.metrics, p.a.spread, p.b.spread);
+        return { key: p.key, urlA: p.a.url, urlB: p.b.url, rows: table?.rows ?? [] };
+    });
+    if (!paired && ok(a).length && ok(b).length) notes.unshift('No page of A has the path of a page in B: the means are over all pages of each build, so the page sets (and their content) differ.');
+    else if (pairing.onlyA.length || pairing.onlyB.length) notes.unshift(`Means are over the ${pairing.matched.length} paired page(s); ${pairing.onlyA.length} page(s) only in A and ${pairing.onlyB.length} only in B are listed at the end.`);
+    return {
+        ...base,
+        basis: paired ? `mean per page over ${pairing.matched.length} paired page(s)` : ok(a).length && ok(b).length ? 'mean per page over all pages of each build (no page paths in common)' : 'no pages (build directory totals only)',
+        notes,
+        biggest: biggestDeltas(tables),
+        tables,
+        pages: {
+            matched,
+            onlyA: [...pairing.onlyA, ...failed(a)].map((p) => ({ key: p.key, error: p.error })),
+            onlyB: [...pairing.onlyB, ...failed(b)].map((p) => ({ key: p.key, error: p.error })),
+        },
+    };
+}
+
+function describeData(d) {
+    return { source: d.source, kind: d.kind, pages: d.pages.length, buildCommand: d.build?.command ?? null, measured: d.loadedFrom ? d.measured : null };
+}
+
+// ---------------------------------------------------------------------------------------------
+// Orchestration
+
+const log = (message) => console.error(message);
+
+const die = (message, code = 2) => {
+    console.error(`✗ ${message}`);
+    process.exit(code);
+};
+
+function parseArgs(argv) {
+    const o = {};
+    for (let i = 0; i < argv.length; i++) {
+        if (!argv[i].startsWith('--')) continue;
+        const key = argv[i].slice(2);
+        o[key] = argv[i + 1] !== undefined && !argv[i + 1].startsWith('--') ? argv[++i] : true;
+    }
+    return o;
+}
+
+const isUrl = (target) => /^https?:\/\//i.test(target);
+const REPORT_REF = /^(.*\.json)(?:#([ab]))?$/i;
+
+function timedBuild(command, cwd) {
+    const started = process.hrtime.bigint();
+    const result = spawnSync(command, { shell: true, cwd: resolve(cwd ?? '.'), stdio: ['ignore', 'ignore', 'inherit'] });
+    const seconds = Number(process.hrtime.bigint() - started) / 1e9;
+    if (result.status !== 0) throw new Error(`Build command failed (exit ${result.status}): ${command}`);
+    return { command, seconds };
+}
+
+const localPageExists = (dir, pathname) => {
+    const target = resolve(dir, `.${decodeURIComponent(pathname)}`);
+    return [target, `${target}.html`, join(target, 'index.html')].some((p) => existsSync(p) && statSync(p).isFile());
+};
+
+/** A side of the comparison: a saved report (`report.json[#a|#b]`), a build directory or a URL. */
+async function prepareSide(name, target, o) {
+    const ref = target.match(REPORT_REF);
+    if (ref && !isUrl(target)) {
+        if (!existsSync(ref[1])) throw new Error(`--${name} ${ref[1]} does not exist.`);
+        const saved = JSON.parse(readFileSync(ref[1], 'utf8'));
+        const data = saved.data?.[ref[2] ?? 'a'];
+        if (!data) throw new Error(`--${name} ${target}: the report holds no side "${ref[2] ?? 'a'}".`);
+        if (o[`build-cmd-${name}`]) throw new Error(`--build-cmd-${name} cannot be used with a saved report.`);
+        return { name, loaded: { ...data, label: typeof o[`label-${name}`] === 'string' ? o[`label-${name}`] : data.label, loadedFrom: ref[1], measured: data.measured ?? { generatedAt: saved.generatedAt, environment: saved.environment, settings: saved.settings } } };
+    }
+    const label = typeof o[`label-${name}`] === 'string' ? o[`label-${name}`] : isUrl(target) ? new URL(target).host : basename(resolve(target));
+    const side = { name, label, source: target, kind: isUrl(target) ? 'url' : 'dir', pages: [], metrics: {}, warnings: [] };
+    if (typeof o[`build-cmd-${name}`] === 'string') {
+        log(`Building ${name.toUpperCase()}: ${o[`build-cmd-${name}`]}`);
+        side.build = timedBuild(o[`build-cmd-${name}`], o[`build-cwd-${name}`]);
+    }
+    if (side.kind === 'dir') {
+        const dir = resolve(target);
+        if (!existsSync(dir) || !statSync(dir).isDirectory()) throw new Error(`--${name} ${target} is not a directory, a URL or a saved report.`);
+        side.dir = dir;
+        side.server = await startStaticServer(dir, { encoding: o['serve-encoding'] ?? 'br' });
+        side.origin = side.server.origin;
+    } else {
+        side.origin = new URL(target).origin;
+    }
+    const urlsFile = typeof o.urls === 'string' ? readFileSync(o.urls, 'utf8') : null;
+    if (urlsFile) side.pages = parseUrlsFile(urlsFile, side.origin).map((e) => ({ url: e.url }));
+    else if (side.kind === 'dir') side.pages = discoverPages(side.dir).map((p) => ({ url: new URL(p, side.origin).href }));
+    else side.pages = [{ url: new URL(target).href }];
+    side.pages = side.pages.map((p) => ({ ...p, key: pageKey(p.url) }));
+    // The URL file is shared by both sides: a path the directory does not hold is not a page of this build.
+    if (side.kind === 'dir' && urlsFile) side.pages = side.pages.filter((p) => localPageExists(side.dir, new URL(p.url).pathname));
+    return { name, live: side };
+}
+
+async function analyzeSide(side) {
+    const cache = new Map();
+    const analyzed = [];
+    for (const page of side.pages) {
+        log(`  static ${side.name.toUpperCase()} ${page.key}`);
+        const result = await analyzePage(page.url, { fetcher: httpFetcher, cache });
+        analyzed.push(Object.assign(page, result.error ? { error: result.error } : { static: result }));
+        if (result.error) side.warnings.push(`${page.key} not measured: ${result.error}`);
+        if (result.missing?.length) side.warnings.push(`${page.key}: ${result.missing.length} referenced file(s) not found (${result.missing.slice(0, 3).join(', ')})`);
+        if (result.external?.length) side.warnings.push(`${page.key}: ${result.external.length} external file(s) not counted (${result.external.slice(0, 3).join(', ')})`);
+    }
+    side.pages = analyzed;
+    const ok = analyzed.filter((p) => p.static);
+    const uniqueFiles = (type) => new Map(ok.flatMap((p) => p.static.files.filter((f) => f.type === type).map((f) => [f.url, f])));
+    const css = uniqueFiles('css');
+    const js = uniqueFiles('js');
+    side.metrics = {
+        'site.pages': ok.length,
+        'site.cssFiles': css.size,
+        'site.cssBrotli': addSizes([...css.values()]).brotli,
+        'site.jsFiles': js.size,
+        'site.jsBrotli': addSizes([...js.values()]).brotli,
+        'site.uniqueClasses': new Set(ok.flatMap((p) => [...p.static.classNames])).size,
+    };
+    if (side.dir) {
+        side.metrics = { ...side.metrics, ...directoryMetrics(side.dir) };
+        const vite = viteOf(side.dir);
+        if (vite) side.metrics = { ...side.metrics, ...viteMetrics(vite) };
+    }
+}
+
+/** Lighthouse runs of the live sides, interleaved (page by page, form factor by form factor, run by run, A then B) so drift hits both alike. */
+async function measureLighthouse(selection, { runs, forms }) {
+    const results = new Map(); // `${side}|${key}|${form}` -> [summary]
+    let environment = null;
+    const rounds = Math.max(...selection.map((s) => s.pages.length));
+    for (let i = 0; i < rounds; i++) {
+        for (const form of forms) {
+            for (let r = 1; r <= runs; r++) {
+                for (const { side, pages } of selection) {
+                    const page = pages[i];
+                    if (!page) continue;
+                    log(`  lighthouse ${form} ${side.name.toUpperCase()} ${page.key} run ${r}/${runs}`);
+                    const [run] = (await runLighthouse([{ url: page.url, file: 'x.json' }], null, { formFactor: form, keepLhr: true })) ?? [];
+                    const id = `${side.name}|${page.key}|${form}`;
+                    if (!results.has(id)) results.set(id, []);
+                    if (!run || run.error) {
+                        side.warnings.push(`Lighthouse ${form} ${page.key} run ${r}: ${run?.error ?? 'no result'}`);
+                        continue;
+                    }
+                    results.get(id).push(summarizeLhr(run.lhr));
+                    environment ??= { lighthouse: run.lighthouseVersion, chrome: chromeVersion(), throttling: {} };
+                    environment.throttling[form] ??= describeThrottling(run.lhr.configSettings);
+                }
+            }
+        }
+    }
+    return { results, environment };
+}
+
+function chromeVersion() {
+    for (const bin of ['/Applications/Google Chrome.app/Contents/MacOS/Google Chrome', 'google-chrome', 'google-chrome-stable']) {
+        const r = spawnSync(bin, ['--version'], { encoding: 'utf8' });
+        if (r.status === 0) return r.stdout.trim();
+    }
+    return null;
+}
+
+/** One line on the throttling of a Lighthouse run, from its configSettings. */
+export function describeThrottling(settings = {}) {
+    const t = settings.throttling ?? {};
+    const parts = [`${settings.throttlingMethod ?? 'simulate'}`, `RTT ${t.rttMs ?? '?'} ms`, `${t.throughputKbps ? (t.throughputKbps / 1000).toFixed(1) : '?'} Mbps`, `CPU x${t.cpuSlowdownMultiplier ?? '?'}`];
+    return parts.join(', ');
+}
+
+function describeEnvironment(extra) {
+    const cpu = cpus()[0]?.model ?? 'unknown CPU';
+    return { machine: `${cpu}, ${Math.round(totalmem() / 2 ** 30)} GiB RAM, ${platform()} ${release()} ${arch()}`, node: process.version, ...extra };
+}
+
+/** Serialisable data of a live side: its pages with flat metrics (static values and Lighthouse medians) and spreads. */
+export function sideData(side, lhResults, forms, measured) {
+    const pages = side.pages.map((page) => {
+        const metrics = { ...(page.static?.metrics ?? {}) };
+        const spread = {};
+        for (const form of forms) {
+            for (const [id, s] of Object.entries(aggregateRuns(lhResults.get(`${side.name}|${page.key}|${form}`) ?? []))) {
+                metrics[`lh.${form}.${id}`] = s.median;
+                spread[`lh.${form}.${id}`] = s;
+            }
+        }
+        return { key: page.key, url: page.url, ...(page.error ? { error: page.error } : { files: page.static.files, missing: page.static.missing, external: page.static.external }), metrics, spread };
+    });
+    return { label: side.label, source: side.source, kind: side.kind, build: side.build ?? null, warnings: side.warnings, metrics: side.metrics, pages, measured };
+}
+
+async function check() {
+    const lh = await hasLighthouse();
+    console.log(`✓ node ${process.version}${Number(process.versions.node.split('.')[0]) >= 22 ? '' : ' (22 or newer needed)'}`);
+    console.log(lh ? '✓ lighthouse available' : `✗ lighthouse missing (needed for --runs > 0): ${INSTALL_LIGHTHOUSE}`);
+    console.log(hasChrome() ? '✓ Google Chrome installed' : '✗ Google Chrome not found (needed for --runs > 0)');
+    console.log('The static analysis (sizes, markup) needs neither; run with --runs 0 to skip Lighthouse.');
+    process.exit(lh && hasChrome() ? 0 : 2);
+}
+
+async function run(o) {
+    if (typeof o.a !== 'string') die('Missing --a (a build directory, a URL or a saved report.json); --b is optional: without it the run is a snapshot of A.');
+    if (o.b === true) die('--b needs a build directory, a URL or a saved report.json.');
+    const runs = o.runs === undefined ? 5 : Number(o.runs);
+    if (!Number.isInteger(runs) || runs < 0) die('--runs must be a whole number (0 skips Lighthouse).');
+    const forms = String(o.form ?? 'mobile,desktop').split(',').map((s) => s.trim()).filter(Boolean);
+    if (forms.length === 0 || forms.some((f) => f !== 'mobile' && f !== 'desktop')) die('--form is a list of mobile and desktop.');
+    if (o['serve-encoding'] !== undefined && !['br', 'gzip', 'identity'].includes(o['serve-encoding'])) die('--serve-encoding is br, gzip or identity.');
+    if (runs > 0 && !((await hasLighthouse()) && hasChrome())) die(`Lighthouse or Chrome is missing: run with --check, or use --runs 0. ${INSTALL_LIGHTHOUSE}`);
+    const out = resolve(typeof o.out === 'string' ? o.out : 'compare-builds-report');
+
+    const sides = [];
+    try {
+        for (const name of ['a', 'b']) if (typeof o[name] === 'string') sides.push(await prepareSide(name, o[name], o));
+        const live = sides.map((s) => s.live).filter(Boolean);
+        for (const side of live) {
+            if (side.pages.length === 0 && !side.dir) throw new Error(`Side ${side.name.toUpperCase()} has no page.`);
+            log(`Static analysis of ${side.name.toUpperCase()}`);
+            await analyzeSide(side);
+        }
+        const pagesOf = (s) => (s.loaded ?? s.live).pages.filter((p) => !p.error);
+        const [sa, sb] = sides;
+        const pairing = sb ? pairPages(pagesOf(sa), pagesOf(sb)) : null;
+
+        let lhResults = new Map();
+        let lhEnvironment = null;
+        if (runs > 0) {
+            const selection = live.map((side) => ({ side, pages: pairing?.matched.length ? pairing.matched.map((m) => m[side.name]) : side.pages.filter((p) => p.static) }));
+            for (const side of live) side.server?.warm();
+            log(`Lighthouse: ${forms.length} form factor(s) x ${runs} run(s), ${selection.map((s) => `${s.side.name.toUpperCase()} ${s.pages.length} page(s)`).join(', ')}`);
+            ({ results: lhResults, environment: lhEnvironment } = await measureLighthouse(selection, { runs, forms }));
+        }
+        const environment = describeEnvironment(lhEnvironment ?? {});
+        const settings = { runs, forms: runs > 0 ? forms : [], serveEncoding: runs > 0 && live.some((s) => s.kind === 'dir') ? (o['serve-encoding'] ?? 'br') : null };
+        const measured = { generatedAt: new Date().toISOString(), environment, settings };
+        const dataOf = (s) => s.loaded ?? sideData(s.live, lhResults, runs > 0 ? forms : [], measured);
+        const report = buildReport({ a: dataOf(sa), b: sb ? dataOf(sb) : null, settings, environment, generatedAt: measured.generatedAt });
+        mkdirSync(out, { recursive: true });
+        writeFileSync(join(out, 'report.json'), `${JSON.stringify(report, null, 2)}\n`);
+        writeFileSync(join(out, 'report.md'), renderMarkdown(report));
+        log(`Report: ${join(out, 'report.md')}`);
+        console.log(o.json ? JSON.stringify(report, null, 2) : `${renderMarkdown(report).split('\n## Setup')[0].trimEnd()}\n`);
+    } finally {
+        for (const s of sides) await s.live?.server?.close();
+    }
+}
+
+async function main(argv) {
+    const o = parseArgs(argv);
+    if (o.check) return check();
+    if (o.a !== undefined || o.b !== undefined) return run(o);
+    console.log(readFileSync(new URL(import.meta.url), 'utf8').split('\n').slice(1, 28).join('\n'));
+    process.exitCode = argv.length ? 2 : 0;
+}
+
+if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) {
+    main(process.argv.slice(2)).catch((error) => die(error.stack ?? String(error)));
+}

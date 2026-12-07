@@ -335,12 +335,14 @@ Verify the non-functional quality of a public eSoul website (or the public part 
 - An audit of a live site runs the AI-readiness checker on production.
 - The case-study capture needs an AI-readiness report of the original site (commands live in `esoul-website-launch`).
 - Planning or tasking AI slices needs the check ids, levels and the reference (crawlers, feeds, stack notes).
+- A frontend changes underneath a site (the move from `tailwind-shadcn` to the `design-system` addon) and the pull request needs before/after numbers: `compare-builds.mjs` (local, never CI).
 
 ### Coverage check
 - Missing coverage: the Lighthouse gate had no runner (prose only) → added `lighthouse-gate.mjs` with budgets, `--staging`, `--budget`. axe and prefetch have no script by design (axe belongs in the project's Playwright suite; prefetch is checked in the browser) → `gates.md` gives the spec snippet and the manual check.
 - Outside the purpose: the go-live procedure, evidence rule, DNS switch and case-study snapshots → `esoul-website-launch`. The rules themselves (crawling, sitemap, preview gate, security headers list) → guidelines; the skill only verifies and points at them.
 - Moved from lifecycle: AI-readiness core and reference, the `docs/ai-readiness.md` template, Lighthouse/axe/prefetch numbers (copied from `astro.md`, `company-rules.md`, `launch.md`).
 - Heavy content split off: crawler/stack/content/contested material is in `ai-readiness-reference.md`, loaded only on demand (LC-D3(b)).
+- The comparison of two builds is not a gate (it has no budget and blocks nothing): it reports deltas, so its numbers go to the pull request and `assets/compare/`, not to the run log of a gate.
 
 ### Verdict / open points
 Needed and distinct from launch: gates apply to applications and at any time; launch is a one-off procedure. Open: skill-side numbers (owner decision 1 in the change record), shared `web.mjs` with `esoul-website-launch` (decision 3), gates in CI templates (decision 4).
