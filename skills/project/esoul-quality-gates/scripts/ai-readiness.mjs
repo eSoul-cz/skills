@@ -448,12 +448,17 @@ function productsOf(nodes, pageUrl) {
         }
     };
     const byId = new Map(nodes.filter((n) => n['@id']).map((n) => [idOf(n['@id']), n]));
-    const resolve = (ref) => (ref?.['@id'] && byId.get(idOf(ref['@id']))) || ref;
+    // An inline node and a top-level node with the same @id are one node: each may hold part of its data.
+    const resolve = (ref) => {
+        const found = ref?.['@id'] && byId.get(idOf(ref['@id']));
+        return found ? { ...ref, ...found } : ref;
+    };
     const listed = [].concat(group?.hasVariant ?? []).map((v, i) => {
         const node = resolve(v);
         return { label: `ProductGroup.hasVariant[${i}]`, node, name: node?.name ?? group.name };
     });
-    const unlisted = variantOf.filter((n) => !listed.some((v) => v.node === n)).map((node) => ({ label: `Product ${node.sku ?? node['@id'] ?? ''}`.trim(), node, name: node.name ?? node.isVariantOf.name ?? resolve(node.isVariantOf)?.name }));
+    const listedIds = new Set(listed.filter((v) => v.node?.['@id']).map((v) => idOf(v.node['@id'])));
+    const unlisted = variantOf.filter((n) => !(n['@id'] && listedIds.has(idOf(n['@id'])))).map((node) => ({ label: `Product ${node.sku ?? node['@id'] ?? ''}`.trim(), node, name: node.name ?? node.isVariantOf.name ?? resolve(node.isVariantOf)?.name }));
     const variants = [...listed, ...unlisted];
     if (variants.length === 0) return { error: 'ProductGroup has no hasVariant' };
     const products = variants.map((v) => ({ ...v, offer: offerOf(v.node) })).filter((v) => v.offer);
