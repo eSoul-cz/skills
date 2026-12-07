@@ -57,8 +57,8 @@ Optional template capabilities, taken with `addon:apply` ([bootstrap.md](../boot
 | Addon | Variants | Adds |
 |---|---|---|
 | `pulse` | `astro-cms` (root repository) | the `/pulse` nginx location for the CMS backend's Pulse; the backend takes the addon itself ([laravel.md](laravel.md)) |
-| `design-system` | `astro-static`, `astro-cms-frontend` | **Default**: the kit `@esoul-cz/ui`, a new site has it already (token inventory from the Pencil variables, component map and stories by `esoul-design-system`). Conflicts with `tailwind-shadcn` |
-| `tailwind-shadcn` | `astro-static`, `astro-cms-frontend` | Opt-in: Tailwind 4 and the `@theme` tokens, for sites born before the kit and new ones that still want it. Conflicts with `design-system`; the migration to the kit is `esoul-design-system` › `references/set-up.md` |
+| `design-system` | `astro-static`, `astro-cms-frontend` | **Default**: the foundation CSS and the components, copied into the project; a new site has them already (token inventory from the Pencil variables, component map and stories by `esoul-design-system`). Conflicts with `tailwind-shadcn` |
+| `tailwind-shadcn` | `astro-static`, `astro-cms-frontend` | Opt-in: Tailwind 4 and the `@theme` tokens, for sites born before the addon and new ones that still want it. Conflicts with `design-system`; the migration to `design-system` is `esoul-design-system` › `references/set-up.md` |
 
 The `astro-cms` root repository has no styling addon. `astro-ssr` is not in the table above: read its `defaultAddons` in `variants/astro-ssr.json` of app-templates.
 
@@ -68,7 +68,7 @@ The `astro-cms` root repository has no styling addon. `astro-ssr` is not in the 
       `docs/rozhodnuti.md` (or ADRs when `full`).
 - [ ] Jenkins `Checks` stage green on the scaffold (one route) including `esoul-guidelines check`,
       ruleset requires `Jenkins`.
-- [ ] Tokens generated from Pencil; a lint or review rule bans arbitrary values (stylelint with the kit; arbitrary Tailwind values with `tailwind-shadcn`).
+- [ ] Tokens generated from Pencil; a lint or review rule bans arbitrary values (the local stylelint config; arbitrary Tailwind values with `tailwind-shadcn`).
 - [ ] Playwright fixtures (console errors, viewports, hydration helper) and the SEO spec exist.
 - [ ] `docs/plan.md` page/section table filled; `docs/sitemap-a-meta.md` has every route with
       title, description and 301s from the old site.

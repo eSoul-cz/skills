@@ -15,7 +15,7 @@ documents.
    project, LSR or Laravel, Astro static, SSR or CMS; [root-files.md](root-files.md)), and the
    template addons the plan calls for (`addons/` of app-templates; the stack profile lists the
    ones its variants take, [stacks/](stacks/)). The published templates already carry the
-   `defaultAddons` of the variant (the kit, `design-system`); a project that needs Tailwind and
+   `defaultAddons` of the variant (`design-system`: the foundation and the components, copied into the project); a project that needs Tailwind and
    shadcn-vue takes `tailwind-shadcn` instead, and the two conflict: `addon:apply` refuses it over the default, so such a project is built from an
    app-templates checkout, `bin/templates build <variant> <dir> --addon=tailwind-shadcn`, which drops the
    default, instead of `composer create-project` (step 2). Resolve the Freelo project through

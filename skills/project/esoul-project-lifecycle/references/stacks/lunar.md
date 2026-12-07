@@ -29,7 +29,7 @@ only the Lunar specifics.
 
 ## Addons
 
-`i18n` (internationalisation on the LSR text catalog; ADR-0007 of esoul-infrastructure; arrives with app-templates). `design-system` (the kit `@esoul-cz/ui`, the default of the template; a new storefront has it, designed with `esoul-design-system`) or the opt-in `tailwind-shadcn` (Tailwind 4 and shadcn-vue) for a project that needs it; the two conflict, and Lunar's admin panel keeps its own UI in both. Pulse is not offered here. The list is `addons/` of app-templates (README › Addons).
+`i18n` (internationalisation on the LSR text catalog; ADR-0007 of esoul-infrastructure; arrives with app-templates). `design-system` (the foundation and components copied into the project, the default of the template; a new storefront has it, designed with `esoul-design-system`) or the opt-in `tailwind-shadcn` (Tailwind 4 and shadcn-vue) for a project that needs it; the two conflict, and Lunar's admin panel keeps its own UI in both. Pulse is not offered here. The list is `addons/` of app-templates (README › Addons).
 
 ## Development handover checklist
 
