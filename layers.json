@@ -40,7 +40,7 @@
     },
     "project": {
       "title": "Optional project steps",
-      "description": "Project setup and updates, UAT, task creation, data and import work, mockups, design-system work on the component kit.",
+      "description": "Project setup and updates, UAT, task creation, data and import work, mockups, design-system work on the components copied into the project.",
       "scope": "user",
       "requires": [
         "core"
