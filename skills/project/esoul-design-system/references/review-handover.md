@@ -29,16 +29,17 @@ block, each line carrying counts, names and paths, never "done":
 ```markdown
 ## Design-system review
 
-- [ ] Token inventory (`docs/design-system/tokens.md`): <N> tokens; names say the role; tiers
-      <n> primitive, <n> semantic, <n> component; merged duplicates: <list of sources → token>;
+- [ ] Token inventory (`docs/design-system/tokens.md`): <N> tokens; names say the role; sections
+      <n> primitives, <n> semantic, <n> component; merged duplicates: <list of sources → token>;
       changed values: <token: from → to, reason>; derived (type scale, shadows, focus ring): <list>;
       candidates for the kit's contract: <list or none>
-- [ ] Component map (`docs/design-system/components.md`): <n> `kit`, <n> `composite`, <n> `native`,
-      <n> `kit-extend` with their requests: <links or none>
+- [ ] Component map (`docs/design-system/components.md`): <n> `kit`, <n> `composite`,
+      <n> `kit variant needed` with their requests: <links or none>
 - [ ] Screenshots: `assets/design-review/<date>/`, <n> pairs, verdicts: <n> match, <n> fixed,
       <n> deviation
-- [ ] Deviations needing client approval: <frame, what differs, why> or none; the approval, once
-      given, is recorded in `docs/design-system/`
+- [ ] Deviations needing client approval (the `## Deviations` tables of `tokens.md` and
+      `components.md`): <frame, what differs, why> or none; the approval, once given, goes into
+      the Client approval column
 - [ ] Checks: `stylelint`, `eslint`, `tsc`/`astro check`, `storybook:build`, tests: <results>
 ```
 

@@ -36,15 +36,23 @@ notes with its node ID, each screenshot file exists, and the raw values are coun
 
 ## 3. Write the token inventory
 
-`docs/design-system/tokens.md`, one row per token, in the tables of the addon's skeleton, each row
-with:
+`docs/design-system/tokens.md`, in the sections of the addon's skeleton. The first line is
+`Design read: <date>, <what>` (the frames, components and variables read in this run; update it
+every time the design is read). The sections:
 
-- **Name**: the role (`--surface-raised`), never the look (`--gray-50`); a primitive carries a
+- `## Primitives`, `## Semantic tokens` and `## Component tokens`: the tier is the section. Each has
+  the table `| Token | Value (light / dark) | Design source | Change and reason |`.
+- `## Deviations`: the table `| Deviation | Reason | Client approval |`.
+
+A row says:
+
+- **Token**: the role (`--surface-raised`), never the look (`--gray-50`); a primitive carries a
   scale name.
-- **Tier**: primitive (palette, scales), semantic, or component.
-- **Value**: per theme axis, as it goes into `tokens.css`.
+- **Value (light / dark)**: as it goes into `tokens.css`; a value on another theme axis (`spacing`,
+  others) names the axis in the cell.
 - **Design source**: the variable, or the frame, node and raw value.
-- **Change**: what was merged or adjusted, and the reason.
+- **Change and reason**: what was merged or adjusted, and why; empty only when the value is taken
+  as designed.
 
 How to fill it:
 
@@ -52,22 +60,23 @@ How to fill it:
    that file a value. Read the file from the installed package.
 2. Merge near-duplicates: values that no one tells apart in the design (`#1a1a1a` and `#1b1b1b`,
    15 px and 16 px spacing) become one token; record every source and the chosen value.
-3. Sort what remains into tiers. A role the design needs and `contract.css` lacks gets a project
-   semantic name and an entry in the hand-over as a candidate for the kit's contract. A component
-   token appears only where the design makes one component differ, and only for a token the kit
-   defines.
+3. Sort what remains into the sections. A role the design needs and `contract.css` lacks gets a
+   project semantic name and an entry in the hand-over as a candidate for the kit's contract. A
+   component token appears only where the design makes one component differ, and only for a token
+   the kit defines.
 4. Derive what Pencil cannot hold (type scale `--step--1` … `--step-5`, shadows, the focus ring, z
    layers) from the frames; their design source reads `derived` with the reasoning.
 5. Map theme axes: colour mode becomes `light-dark()` in the value, other axes become `[data-theme]`
    and `[data-density]` blocks.
 
 Done when every variable and every distinct raw value of the frames is a row or listed as merged
-into one, every token of `contract.css` has a value, and every change carries a reason.
+into one, every token of `contract.css` has a value, every change carries a reason, and the
+`Design read:` line names this run.
 
 ## 4. Write `tokens.css`
 
 The project's token file (`docs/design-system/README.md` names its path for the stack), written
-from the inventory in tier order: primitives, then semantic values that reference them, then
+from the inventory in section order: primitives, then semantic values that reference them, then
 component tokens. `frontend.md` › CSS architecture decides the layer and the order.
 
 Done when each inventory row has one declaration and each declaration one row (compare the two
@@ -75,19 +84,24 @@ lists), and `stylelint` passes with `no-unknown-custom-properties`.
 
 ## 5. Write the component map
 
-`docs/design-system/components.md`: one row per Pencil component and variant:
+`docs/design-system/components.md`, in the sections of the addon's skeleton: `## Component map` with
+the table `| Pencil component › variant | Kit component | Props / variant | Project composite | Status |`,
+and `## Deviations` (the table `| Deviation | Reason | Client approval |`). One row per Pencil
+component and variant:
 
-- **Pencil**: component, variant or state, node ID.
-- **Kit**: the `App*` export and the prop or `data-*` variant that carries it, read from the
-  exports of `@esoul-cz/ui/vue` (or `@esoul-cz/ui/astro/<Name>.astro`) and from the kit stories
-  the project's Storybook loads (`@esoul-cz/ui/stories/*`).
-- **Status**: `kit` (exists), `kit-extend` (the kit needs a variant or slot; [build.md](build.md)
-  decides), `composite` (a project composite of kit components), `native` (a native element
-  styled through the kit's layers).
-- **Notes**: the "Poznámka — …" text that applies.
+- **Pencil component › variant**: name with the variant or state, and the node ID.
+- **Kit component** and **Props / variant**: the `App*` export and the prop or `data-*` variant that
+  carries it, read from the exports of `@esoul-cz/ui/vue` (or `@esoul-cz/ui/astro/<Name>.astro`) and
+  from the kit stories the project's Storybook loads (`@esoul-cz/ui/stories/*`). A native element
+  that the kit's base layer styles is named as that element.
+- **Project composite**: the composite built from kit components, when the design needs one.
+- **Status**: `kit` (exists), `kit variant needed` (the kit needs a variant or slot;
+  [build.md](build.md) decides), or `composite` (a project composite of kit components).
+
+The "Poznámka — …" notes that apply go into the row's variant cell.
 
 Done when every component and variant has one row with a status, every frame's elements trace to
-rows, and each `kit-extend` row names the variant or slot and its design source.
+rows, and each `kit variant needed` row names the variant or slot and its design source.
 
 Commit the inventory, `tokens.css` and the component map as commits of their own, so the person
 can review names and tiers before components follow.

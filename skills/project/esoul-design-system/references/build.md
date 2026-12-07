@@ -27,7 +27,7 @@ Done when each frame renders from the entry's components alone, with the design'
 
 ## 3. Decide where a need lives
 
-For a `kit-extend` row, or a need a page cannot meet with what the entry offers:
+For a `kit variant needed` row, or a need a page cannot meet with what the entry offers:
 
 | The need | Goes to |
 |---|---|
@@ -40,13 +40,13 @@ The rule and its limits are `frontend.md` › Design system.
 - **Kit change**: write the request (component, the variant or slot, the design source, the story
   that shows it) and give it to the person. The change is made in `eSoul-cz/ui` on its own branch
   and pull request, released, and taken by the project through its version. Until then the map row
-  stays `kit-extend` and no CSS stands in for it.
+  stays `kit variant needed` and no CSS stands in for it.
 - **Composite**: a Vue component or Astro component in the project's design-system folder, built
   from kit components; its styles live in a `<style>` block there, read tokens only, and sit in
   the layer `frontend.md` › CSS architecture names. Export it from the entry, then set its map row
-  to `composite`.
+  to `composite` and name it in the Project composite column.
 
-Done when every `kit-extend` row has a request handed over and every composite is exported from
+Done when every `kit variant needed` row has a request handed over and every composite is exported from
 the entry and listed in the map.
 
 ## 4. Stories
@@ -66,8 +66,9 @@ A lint error is a signal about the design system, so read it that way: an unknow
 is a missing inventory row ([read-the-design.md](read-the-design.md) §3), a banned value is a
 missing token or variant, a banned import is a page that skipped the entry. A disable carries a
 description and follows `frontend.md` › Design-system exceptions. A visual deviation from the
-design goes into `docs/design-system/` as `pending client approval`, with the frame, the reason and
-the two screenshots.
+design goes into the `## Deviations` table of `tokens.md` (a token) or `components.md` (a
+component) with the reason and `pending` in the Client approval column; the two screenshots
+accompany it in the hand-over.
 
 Done when the commands pass with no disable lacking a description, and every deviation is
 recorded.

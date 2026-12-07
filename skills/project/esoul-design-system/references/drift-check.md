@@ -7,7 +7,9 @@ person decides, and the ticked items become a run of [read-the-design.md](read-t
 
 ## 1. Scope
 
-1. Ask the person which frames, components or variables changed. Without an answer, the scope is
+1. Read the `Design read: <date>, <what>` line at the top of `docs/design-system/tokens.md`: it
+   says what the inventory last read, and the reread starts there. Ask the person which frames,
+   components or variables changed since; without an answer and without that line, the scope is
    the whole design.
 2. Connect as [read-the-design.md](read-the-design.md) §1 describes.
 
@@ -24,8 +26,8 @@ Done when every scoped part is read again and every new part is listed.
 
 ## 3. Compare by meaning
 
-Set what the design says now against `docs/design-system/tokens.md` and `components.md`, row by
-row; the files and the screenshots are not the comparison:
+Set what the design says now against `docs/design-system/tokens.md` and the component map of
+`components.md`, row by row; the files and the screenshots are not the comparison:
 
 - **Token rows**: the design source now against the recorded value. A recorded merge or change
   stands when its reason still holds; a changed source that dissolves the reason is a finding.
@@ -50,7 +52,8 @@ The checklist goes to the person in the conversation, and into the issue when th
 - [ ] Tokens to remove: <name, why unused>
 - [ ] Kit variants or slots to extend: <component, variant, design source>
 - [ ] Composites to adjust: <composite, what>
-- [ ] Deviations to approve: <frame, what differs, why>
+- [ ] Deviations to approve: <frame, what differs, why>; each becomes a row of the `## Deviations`
+      table
 - [ ] Stories to re-screenshot: <story, width>
 - Unchanged in meaning: <n> token rows, <n> map rows
 ```
