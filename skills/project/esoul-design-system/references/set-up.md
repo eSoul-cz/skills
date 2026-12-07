@@ -1,7 +1,7 @@
 # Set up a project
 
-A project has exactly one frontend styling addon: `design-system` (the kit `@esoul-cz/ui`, the default
-of the published templates) or `tailwind-shadcn` (Tailwind 4 and shadcn-vue, the opt-in for projects
+A project has exactly one frontend styling addon: `design-system` (the foundation and the components,
+copied into the project: the default of the published templates) or `tailwind-shadcn` (Tailwind 4 and shadcn-vue, the opt-in for projects
 that need it). The two conflict. Set-up has two entries; pick one by the record.
 
 ## 1. Pick the entry
@@ -10,9 +10,9 @@ Read `.esoul/template.json` (`addons`) and `esoul-guidelines.json` (`layers`):
 
 | State | Entry |
 |---|---|
-| `addons` lists `design-system`, layer `package/design-system` | **A. New project**: the kit is already in; check it, then go on to the design |
-| `addons` lists `tailwind-shadcn` (layer `package/tailwind-shadcn`) and the person wants the kit | **B. Migration** |
-| `addons` lists neither, the project has `commit` (a base built with `--no-default-addons`, or an adopted project) | take `design-system` through `esoul-project-update`, its `references/addon.md`; nothing to migrate unless the project carries Tailwind (then record `tailwind-shadcn` first, `references/addon.md` › Record an addon the project already has) |
+| `addons` lists `design-system`, layer `package/design-system` | **A. New project**: the addon's files are already in; check them, then go on to the design |
+| `addons` lists `tailwind-shadcn` (layer `package/tailwind-shadcn`) and the person wants the design-system addon | **B. Migration** |
+| `addons` lists neither, the project has `commit` (a base built with `--no-default-addons`, or an adopted project) | take `design-system` through `esoul-project-update`, its `references/addon.md` (it copies the addon's files into the project); nothing to migrate unless the project carries Tailwind (then record `tailwind-shadcn` first, `references/addon.md` › Record an addon the project already has) |
 | `addons` lists both | stop: the addons conflict, so the record is wrong; tell the person which of the two the code follows |
 | no `.esoul/template.json`, or no `commit` | `esoul-project-update` adopts the project first (`references/adopt.md`) |
 
@@ -24,15 +24,17 @@ Done when the entry is chosen and named to the person with the state that led to
 
 1. The record lists `design-system`; `esoul-guidelines.json` lists `package/design-system` and
    `docs/project_guidelines/` is rendered from it (`esoul-guidelines check` exits 0); `docs/design-system/`
-   holds `README.md`, `tokens.md` and `components.md`; `package.json` names `@esoul-cz/ui`.
-2. The kit installs: the registry token works for `pnpm install` (`tools.md` › Design system names the
-   registry, the token and CI; check with `pnpm view @esoul-cz/ui version`), and `pnpm run storybook:build`
-   and the project's checks pass on the scaffold.
-3. Read the addon's steps in the bootstrap PR or in `docs/design-system/README.md` and note what the
+   holds `README.md`, `tokens.md` and `components.md`.
+2. The addon's files are in the project: the foundation CSS (`<css-root>/design-system/`: `layers.css`, `reset.css`, `base.css`, `layout.css`, `utilities.css`, `contract.css`) and the token file; the components (`<js-root>/design-system/ui/<Name>/` with `<Name>.vue`, its CSS, its story and, for widgets, `<Name>.a11y.spec.ts`; in Astro `src/components/ui/<Name>/` and the Vue islands in `src/components/ui/vue/<Name>/`); the design-system entry (`index.ts`); `polyfills.ts`; the local lint modules (`design-system/lint/`: ESLint plugin and config, stylelint preset), `stylelint.config.mjs` and `playwright.a11y.config.ts` (paths also in `tools.md` › Design system and `docs/design-system/README.md`). Check that `package.json` has `reka-ui`, `@floating-ui/dom`, the polyfill packages, `stylelint-declaration-strict-value`, `@playwright/test`, `@axe-core/playwright` and the scripts `storybook`, `storybook:build`, `stylelint` and `test:a11y`. The components are project code,
+   so nothing beyond the project's own dependencies is installed for them.
+3. The checks pass on the scaffold: `pnpm install`, `pnpm run storybook:build`, `stylelint`, `eslint`,
+   the type check and the project's tests. `test:a11y` is a local step, so it is not part of this check
+   and no Jenkinsfile runs it.
+4. Read the addon's steps in the bootstrap PR or in `docs/design-system/README.md` and note what the
    scaffold still owes: the token file holds the contract's neutral values until the design is read.
 
-Done when every item holds, or the missing one is named to the person and the work stops there (a layer,
-kit release or token that is not available is not worked around). The next branch is
+Done when every item holds, or the missing one is named to the person and the work stops there (a layer
+or template release that is not available is not worked around). The next branch is
 [read-the-design.md](read-the-design.md).
 
 ## B. Migration from `tailwind-shadcn`
@@ -47,13 +49,11 @@ old frontend is are in `package/tailwind-shadcn`, for what the new one is in `pa
    addon yet: record it first (`esoul-project-update`, `references/addon.md` › Record an addon the
    project already has), then continue.
 2. The variant declares `design-system` (`addons/design-system.json` of `eSoul-cz/app-templates`; parts
-   `core` and `vue` for the Inertia/Vue Laravel variants and LSR, `astro` for the Astro variants), the
-   layer `package/design-system` is released, the kit is published and the registry token works for
-   `pnpm install` (as A.2).
+   `core` and `vue` for the Inertia/Vue Laravel variants and LSR, `astro` for the Astro variants), the layer `package/design-system` is released.
 3. The worktree is clean on an up-to-date default branch, on the branch `esoul-project-update`'s
    addon flow names. Commits follow `esoul-workflow`, one per step.
 
-Done when the variant, the recorded commit, the released layer and the kit version are known, or the
+Done when the variant, the recorded commit, and the released layer are known, or the
 missing item is named to the person and the work stops there.
 
 ### B2. Remove the Tailwind addon
@@ -79,7 +79,7 @@ Done when `grep -rn "@esoul-addon tailwind-shadcn"` finds nothing and the record
 layers no longer name the Tailwind addon. The commit leaves the frontend unbuildable until B3; that is
 expected within the branch.
 
-### B3. Apply the kit
+### B3. Apply the design-system addon
 
 Follow `esoul-project-update`, its take-an-addon flow (`references/addon.md`), with the addon name
 `design-system`; it owns the 3-way merge, the report groups and the commit shape. The record then holds
@@ -91,15 +91,13 @@ exits 0, and `docs/design-system/` holds `README.md`, `tokens.md` and `component
 
 ### B4. Carry out the page migration
 
-1. Read the migration section of `docs/design-system/README.md`: the ordered steps that rewrite the CSS
-   entry onto `@esoul-cz/ui/css/layers.css`, `contract.css` and `tokens.css`. A step that removes what B2
+1. Read the migration section of `docs/design-system/README.md`: the ordered steps that rewrite the CSS entry onto `./design-system/layers.css`, `./design-system/contract.css` and `./tokens.css`. A step that removes what B2
    already removed is done.
 2. Run the steps in the order given, one commit per step. A step the project cannot take yet goes to the
    person with its reason, and the README records it as deferred.
 3. For every page or component that used shadcn-vue or Tailwind classes, list the existing component in
-   `docs/design-system/components.md` with the kit component or composite that replaces it; then rebuild
-   each through [build.md](build.md). A project without a Pencil design takes the kit's neutral token
-   values from the addon and still builds through that reference.
+   `docs/design-system/components.md` with the design-system component or composite that replaces it; then rebuild
+   each through [build.md](build.md). A project without a Pencil design takes the neutral token values of the addon and still builds through that reference.
 4. Run `stylelint`, `eslint`, `tsc` (`astro check` in Astro) and `storybook:build`, and the project's own
    tests.
 

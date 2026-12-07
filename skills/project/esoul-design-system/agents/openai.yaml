@@ -1,4 +1,4 @@
 interface:
   display_name: "eSoul Design System"
-  short_description: "Build eSoul frontends from a Pencil design on the component kit"
-  default_prompt: "Use $esoul-design-system to read the Pencil design through the MCP, write the token inventory, tokens.css and component map, build pages from the kit's components, and hand over for review."
+  short_description: "Build eSoul frontends from a Pencil design on the project's own design-system components"
+  default_prompt: "Use $esoul-design-system to read the Pencil design through the MCP, write the token inventory, tokens.css and component map, build pages from the project's design-system components, and hand over for review."

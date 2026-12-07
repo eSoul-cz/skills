@@ -32,16 +32,16 @@ block, each line carrying counts, names and paths, never "done":
 - [ ] Token inventory (`docs/design-system/tokens.md`): <N> tokens; names say the role; sections
       <n> primitives, <n> semantic, <n> component; merged duplicates: <list of sources → token>;
       changed values: <token: from → to, reason>; derived (type scale, shadows, focus ring): <list>;
-      candidates for the kit's contract: <list or none>
-- [ ] Component map (`docs/design-system/components.md`): <n> `kit`, <n> `composite`,
-      <n> `kit variant needed` with their requests: <links or none>
+      candidates for the template's contract: <list or none>
+- [ ] Component map (`docs/design-system/components.md`): <n> as copied, <n> `composite`,
+      <n> edited copies with their deviation rows: <list or none>; improvements offered back to app-templates: <links or none>
 - [ ] Screenshots: `assets/design-review/<date>/`, <n> pairs, verdicts: <n> match, <n> fixed,
       <n> deviation
 - [ ] Deviations needing client approval (the `## Deviations` tables of `tokens.md` and
       `components.md`): <frame, what differs, why> or none; the approval, once given, goes into
       the Client approval column
-- [ ] Interactive tests, run locally: <composite: keyboard pattern, keyboard test pass/fail, axe
-      violations> or none (no interactive composite)
+- [ ] Interactive tests, run locally with `test:a11y` (never in CI): <component: keyboard pattern,
+      keyboard test pass/fail, axe violations> or none (no interactive component)
 - [ ] Checks: `stylelint`, `eslint`, `tsc`/`astro check`, `storybook:build`, tests: <results>
 ```
 

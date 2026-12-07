@@ -50,7 +50,7 @@ The checklist goes to the person in the conversation, and into the issue when th
 - [ ] Tokens to add: <name, value, design source>
 - [ ] Tokens to change: <name: from → to, design source, effect on merged duplicates>
 - [ ] Tokens to remove: <name, why unused>
-- [ ] Kit variants or slots to extend: <component, variant, design source>
+- [ ] Component variants or slots to add in the project's copy: <component, variant, design source>
 - [ ] Composites to adjust: <composite, what>
 - [ ] Deviations to approve: <frame, what differs, why>; each becomes a row of the `## Deviations`
       table

@@ -56,14 +56,11 @@ A row says:
 
 How to fill it:
 
-1. Name each semantic token as `@esoul-cz/ui/css/contract.css` names it, and give every token of
-   that file a value. Read the file from the installed package.
+1. Name each semantic token as the project's `design-system/contract.css` names it, and give every token of that file a value. Read the file in the project's CSS root.
 2. Merge near-duplicates: values that no one tells apart in the design (`#1a1a1a` and `#1b1b1b`,
    15 px and 16 px spacing) become one token; record every source and the chosen value.
 3. Sort what remains into the sections. A role the design needs and `contract.css` lacks gets a
-   project semantic name and an entry in the hand-over as a candidate for the kit's contract. A
-   component token appears only where the design makes one component differ, and only for a token
-   the kit defines.
+   project semantic name and an entry in the hand-over as a candidate for the template's contract (offered back to `eSoul-cz/app-templates`, [build.md](build.md) §3). A component token appears only where the design makes one component differ, and only for a token a component defines.
 4. Derive what Pencil cannot hold (type scale `--step--1` … `--step-5`, shadows, the focus ring, z
    layers) from the frames; their design source reads `derived` with the reasoning.
 5. Map theme axes: colour mode becomes `light-dark()` in the value, other axes become `[data-theme]`
@@ -85,23 +82,19 @@ lists), and `stylelint` passes with `no-unknown-custom-properties`.
 ## 5. Write the component map
 
 `docs/design-system/components.md`, in the sections of the addon's skeleton: `## Component map` with
-the table `| Pencil component › variant | Kit component | Props / variant | Project composite | Status |`,
-and `## Deviations` (the table `| Deviation | Reason | Client approval |`). One row per Pencil
+the table of the skeleton (Pencil component › variant, the design-system component, props or variant, project composite, status), and `## Deviations` (the table `| Deviation | Reason | Client approval |`). One row per Pencil
 component and variant:
 
 - **Pencil component › variant**: name with the variant or state, and the node ID.
-- **Kit component** and **Props / variant**: the `App*` export and the prop or `data-*` variant that
-  carries it, read from the exports of `@esoul-cz/ui/vue` (or `@esoul-cz/ui/astro/<Name>.astro`) and
-  from the kit stories the project's Storybook loads (`@esoul-cz/ui/stories/*`). A native element
-  that the kit's base layer styles is named as that element.
-- **Project composite**: the composite built from kit components, when the design needs one.
-- **Status**: `kit` (exists), `kit variant needed` (the kit needs a variant or slot;
-  [build.md](build.md) decides), or `composite` (a project composite of kit components).
+- **Design-system component** and **Props / variant**: the `App*` export and the prop or `data-*` variant that carries it, read from the design-system entry and from the components' stories (`<Name>.stories.ts` beside each component; Astro: the `.astro` file). A native element
+  that the foundation's base layer styles is named as that element.
+- **Project composite**: the composite built from the components, when the design needs one.
+- **Status**: the values the skeleton lists: the component exists as it is, the copied component needs a variant, slot or fix ([build.md](build.md) §3 decides where), or a project composite of the components.
 
 The "Poznámka — …" notes that apply go into the row's variant cell.
 
 Done when every component and variant has one row with a status, every frame's elements trace to
-rows, and each `kit variant needed` row names the variant or slot and its design source.
+rows, and each row that needs a change names the variant or slot and its design source.
 
 Commit the inventory, `tokens.css` and the component map as commits of their own, so the person
 can review names and tiers before components follow.
