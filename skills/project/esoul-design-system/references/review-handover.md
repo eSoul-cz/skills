@@ -1,0 +1,47 @@
+# Review hand-over
+
+Put the work in front of a person with evidence. The person reviews the inventory, the component
+map, the screenshots and the deviations; the agent merges nothing.
+
+## 1. Screenshots
+
+For every component variant (its story) and every frame, at 390 and 1440 px:
+
+1. Capture the story or page with Playwright (a built or running Storybook:
+   `iframe.html?id=<story-id>&viewMode=story`; the pages through the dev server) and the Pencil
+   frame or component with `execute`, as in [read-the-design.md](read-the-design.md) §2.
+2. Join each pair into one side-by-side image, the Pencil image on the left, under
+   `assets/design-review/<YYYY-MM-DD>/`; name the file `<frame-or-component>-<variant>-<width>.png`.
+3. Look at every image and give the pair a verdict: `match`, `fixed` (a difference you removed),
+   or `deviation` (a difference that stays, with its reason). Fix what is fixable before the
+   hand-over.
+
+When the harness offers helpers, hand the capture to one (the story list, the widths and the
+folder; it returns the files and any capture failure) and do the looking yourself.
+
+Done when every component variant and every frame has an image at both widths and a verdict.
+
+## 2. The checklist
+
+Fill the pull request (`esoul-workflow` and the repository's template own its form) with this
+block, each line carrying counts, names and paths, never "done":
+
+```markdown
+## Design-system review
+
+- [ ] Token inventory (`docs/design-system/tokens.md`): <N> tokens; names say the role; tiers
+      <n> primitive, <n> semantic, <n> component; merged duplicates: <list of sources → token>;
+      changed values: <token: from → to, reason>; derived (type scale, shadows, focus ring): <list>;
+      candidates for the kit's contract: <list or none>
+- [ ] Component map (`docs/design-system/components.md`): <n> `kit`, <n> `composite`, <n> `native`,
+      <n> `kit-extend` with their requests: <links or none>
+- [ ] Screenshots: `assets/design-review/<date>/`, <n> pairs, verdicts: <n> match, <n> fixed,
+      <n> deviation
+- [ ] Deviations needing client approval: <frame, what differs, why> or none; the approval, once
+      given, is recorded in `docs/design-system/`
+- [ ] Checks: `stylelint`, `eslint`, `tsc`/`astro check`, `storybook:build`, tests: <results>
+```
+
+Done when the pull request carries the block with every line filled and the screenshot folder is
+committed. The person ticks the lines; unticked lines return to the branch that owns them (tokens
+and map: [read-the-design.md](read-the-design.md), pages and stories: [build.md](build.md)).

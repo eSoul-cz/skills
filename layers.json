@@ -40,7 +40,7 @@
     },
     "project": {
       "title": "Optional project steps",
-      "description": "Project setup and updates, UAT, task creation, data and import work, mockups.",
+      "description": "Project setup and updates, UAT, task creation, data and import work, mockups, design-system work on the component kit.",
       "scope": "user",
       "requires": [
         "core"
@@ -53,9 +53,13 @@
         "esoul-data",
         "esoul-mockup-authoring",
         "esoul-quality-gates",
-        "esoul-website-launch"
+        "esoul-website-launch",
+        "esoul-design-system"
       ],
       "skillRequires": {
+        "esoul-design-system": [
+          "esoul-project-update"
+        ],
         "esoul-website-launch": [
           "esoul-quality-gates"
         ]

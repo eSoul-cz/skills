@@ -6,6 +6,8 @@ All notable changes to `eSoul-cz/skills` are recorded here. The format follows [
 
 ### Added
 
+- `esoul-design-system` (layer `project`): the agent procedure from a Pencil design to code on the kit `@esoul-cz/ui` (ADR-0009 and `docs/plan/design-system.md` of `eSoul-cz/esoul-infrastructure`). One router `SKILL.md` and five references: set-up (the `design-system` addon through `esoul-project-update`, then the migration steps of `docs/design-system/README.md`), read the design (Pencil MCP read, token inventory, `tokens.css`, component map), build (design-system entry, composites, kit extension instead of one-off CSS, stories, checks), review hand-over (side-by-side screenshots at 390 and 1440 px, the checklist for the person) and drift check (compare by meaning, output a checklist). Rules stay in the guideline layer `package/design-system`; `layers.json` `skillRequires` names `esoul-project-update`. Merge after that layer is released; projects follow it once the kit is published.
+- `esoul-project-lifecycle`: the stack profiles `laravel`, `lunar`, `lsr` and `astro` list the `design-system` addon and the layer `package/design-system` (available once released, not the default; the template keeps Tailwind and shadcn-vue until the owner's decision after the pilot), and `references/design.md` points to `esoul-design-system` for taking design tokens into code.
 - `layers.json` › `upstream-core` group `i18n` (not default, detected by `package/i18n`): `lsr-text-catalog` and `lsr-localization`; guidelines take precedence over the skills' LSR examples. `esoul-project-lifecycle` stack profiles `laravel` and `lunar` list the `i18n` addon (ADR-0007 of esoul-infrastructure; arrives with app-templates).
 
 ### Changed

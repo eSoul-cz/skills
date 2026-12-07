@@ -1,0 +1,59 @@
+# Drift check
+
+The design changed after the inventory and the map were written. Compare the design with them by
+meaning, and give the person a checklist. The check edits no token, component or story: the
+person decides, and the ticked items become a run of [read-the-design.md](read-the-design.md) and
+[build.md](build.md).
+
+## 1. Scope
+
+1. Ask the person which frames, components or variables changed. Without an answer, the scope is
+   the whole design.
+2. Connect as [read-the-design.md](read-the-design.md) §1 describes.
+
+Done when the scope is a list of frames, components and variables.
+
+## 2. Reread
+
+Read the scoped parts through the MCP as [read-the-design.md](read-the-design.md) §2 lists
+(variables per theme axis, components and variants, frames at 390 and 1440 px, raw values, notes),
+and take fresh screenshots of them. Read also what is new: a variable, component or frame the
+inventory and the map do not list.
+
+Done when every scoped part is read again and every new part is listed.
+
+## 3. Compare by meaning
+
+Set what the design says now against `docs/design-system/tokens.md` and `components.md`, row by
+row; the files and the screenshots are not the comparison:
+
+- **Token rows**: the design source now against the recorded value. A recorded merge or change
+  stands when its reason still holds; a changed source that dissolves the reason is a finding.
+  Count a changed value that lands near an existing token as a merge candidate.
+- **Map rows**: the variants and states of each component now against the row; a component's new
+  variant is a finding; so is one that vanished.
+- **Frames**: the elements of each changed frame against the map; an element without a row is a
+  finding.
+
+Done when every row whose source was in scope is classified as `unchanged in meaning` or a finding.
+
+## 4. Output the checklist
+
+The checklist goes to the person in the conversation, and into the issue when the person asks
+(`esoul-task-create`):
+
+```markdown
+## Drift check <date>
+
+- [ ] Tokens to add: <name, value, design source>
+- [ ] Tokens to change: <name: from → to, design source, effect on merged duplicates>
+- [ ] Tokens to remove: <name, why unused>
+- [ ] Kit variants or slots to extend: <component, variant, design source>
+- [ ] Composites to adjust: <composite, what>
+- [ ] Deviations to approve: <frame, what differs, why>
+- [ ] Stories to re-screenshot: <story, width>
+- Unchanged in meaning: <n> token rows, <n> map rows
+```
+
+Done when each finding is on one line of the checklist with its design source, and the counts of
+rows read and rows unchanged add up to the rows in scope.

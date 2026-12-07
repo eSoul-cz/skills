@@ -388,6 +388,28 @@ Builds, validates, locally previews and publishes a static mockup bundle for the
 ### Verdict / open points
 Keep; most mature of the three. Open: the dependence on the private application checkout (MK-D3, no decision in the ledger); the actual Pencil `execute` read API is documented by the Pencil MCP, not restated here, and could not be exercised in this environment (Pencil app not running) — verify `from-pencil.md` once against a live Pencil session.
 
+## `esoul-design-system` (project)
+
+
+### Purpose
+Carries a Pencil design into a frontend on the kit `@esoul-cz/ui`: the agent reads the design through the Pencil MCP and writes the token inventory, `tokens.css`, the component map, composites and stories by hand, and a person reviews the result (ADR-0009 and the plan `docs/plan/design-system.md` of `eSoul-cz/esoul-infrastructure`).
+
+### Use cases
+- Set up a project: take the `design-system` addon (`esoul-project-update`) and carry out the migration steps of `docs/design-system/README.md`.
+- Read the design (variables and themes, components and variants, frames at 390 and 1440 px, screenshots) into `docs/design-system/tokens.md`, `tokens.css` and `components.md`.
+- Build pages from the design-system entry, project composites and stories; extend the kit through a request instead of writing one-off CSS; run stylelint, eslint, the type check and the Storybook build.
+- Hand over for review: side-by-side screenshots of stories and Pencil, and the checklist for the person.
+- Check drift after a design change and output a checklist, without editing from the diff.
+
+### Coverage check
+- Every rule lives in the guideline layer `package/design-system` (`frontend.md`, `testing.md`, `tools.md`); the skill holds the order of work, the completion criteria and the pointers, and restates none.
+- One skill with five branches, each a reference: the branches share the inventory and the map, and each has a distinct trigger inside one description (the same decision as for `esoul-project-lifecycle`).
+- Relations: `esoul-mockup-authoring` makes static review bundles before code exists and shares only the Pencil read; `modern-web-guidance` (user-installed, not in `layers.json`) is consulted for native elements and CSS features; the `shadcn-vue` skill of the `vue` group contradicts the workflow (plan question Q6, proposal in the pull request).
+- Not exercised: the Pencil `execute` read operations and the kit itself do not exist in a runnable form yet; the pilot (plan slice P1) is the first run.
+
+### Verdict / open points
+Draft. Merges after the guideline layer is released (plan slice G1); projects can follow it only once the kit is published (K1) and the registry token is bound in CI (J1). Open: Q1 (when the template variants switch to the kit), Q6 (the `shadcn-vue` skill).
+
 ## `gitmoji-commit` (helpers)
 
 
