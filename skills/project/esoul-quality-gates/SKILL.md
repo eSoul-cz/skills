@@ -1,7 +1,7 @@
 ---
 name: esoul-quality-gates
 description: Use to check the non-functional quality of a public website or the public part of an eSoul application at any time, not only before launch - Lighthouse and performance budgets, axe accessibility, link prefetch, security headers, the AI-readiness checker (slices AI-01 to AI-06, docs/ai-readiness.md) and the before/after comparison of two builds (sizes, markup, Lighthouse medians). Reports what fails and what a failing gate blocks. Not the go-live procedure (esoul-website-launch).
-compatibility: Node.js 22+; Playwright, Lighthouse and Google Chrome from ~/.cache/esoul-uat for the browser gates.
+compatibility: Node.js 22+; Playwright, Lighthouse, Google Chrome and (compare-builds CSS metrics) postcss, postcss-selector-parser and @csstools/selector-specificity from ~/.cache/esoul-uat for the browser gates.
 ---
 
 # eSoul quality gates
@@ -29,7 +29,7 @@ reads the assets of a build behind a login (a Vite build directory) and any URL 
 | Faster navigation | link prefetch | browser network panel | [gates.md](references/gates.md#link-prefetch) |
 | Safe responses | security headers | `curl -sI` against the stack's header list | [gates.md](references/gates.md#security-headers) |
 | Found and read by crawlers and AI assistants | AI readiness | `scripts/ai-readiness.mjs` | [ai-readiness.md](references/ai-readiness.md) |
-| Compare two versions (before and after a frontend change) | sizes, markup, Lighthouse medians, build time | `scripts/compare-builds.mjs` | [compare.md](references/compare.md) |
+| Compare two versions (before and after a frontend change) | sizes, markup, CSS complexity, Chrome style work, Lighthouse medians, build time | `scripts/compare-builds.mjs` | [compare.md](references/compare.md) |
 
 `web.mjs` in `scripts/` holds the helpers the scripts share; the case-study script of
 `esoul-website-launch` imports it too. The scripts are read-only: they write only the report
