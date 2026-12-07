@@ -453,7 +453,7 @@ function productsOf(nodes, pageUrl) {
         const node = resolve(v);
         return { label: `ProductGroup.hasVariant[${i}]`, node, name: node?.name ?? group.name };
     });
-    const unlisted = variantOf.filter((n) => !listed.some((v) => v.node === n)).map((node) => ({ label: `Product ${node.sku ?? node['@id'] ?? ''}`.trim(), node, name: node.name ?? resolve(node.isVariantOf)?.name }));
+    const unlisted = variantOf.filter((n) => !listed.some((v) => v.node === n)).map((node) => ({ label: `Product ${node.sku ?? node['@id'] ?? ''}`.trim(), node, name: node.name ?? node.isVariantOf.name ?? resolve(node.isVariantOf)?.name }));
     const variants = [...listed, ...unlisted];
     if (variants.length === 0) return { error: 'ProductGroup has no hasVariant' };
     const products = variants.map((v) => ({ ...v, offer: offerOf(v.node) })).filter((v) => v.offer);

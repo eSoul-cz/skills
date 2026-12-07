@@ -340,6 +340,8 @@ test('product-data: a ProductGroup passes on its priced variants', () => {
     // A variant takes the name of its own group, not of another group on the page.
     const other = checkProductData([page('https://a.cz/p', graph({ '@type': 'ProductGroup', '@id': '#a', name: 'Box' }, variant('red', '1290.00', { name: undefined, isVariantOf: { '@id': '#b' } })))]);
     assert.deepEqual(other.details.map((d) => d.finding), ['Product red has no name']);
+    // The group name written inline in isVariantOf counts, even when the top-level group has none.
+    assert.equal(checkProductData([page('https://a.cz/p', graph({ '@type': 'ProductGroup', '@id': '#g' }, variant('red', '1290.00', { name: undefined, isVariantOf: { '@id': '#g', name: 'Box' } })))]).status, 'pass');
 });
 
 test('product-data: a ProductGroup without hasVariant or without a priced variant fails', () => {
