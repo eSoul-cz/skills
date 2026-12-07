@@ -101,7 +101,7 @@ entry, so the stories are unstyled and the keyboard and axe specs fail; the page
 classes unstyled; `eslint` and `stylelint` report the unmigrated files. None of that is a defect of the
 addon. After the apply: an Astro project runs `pnpm update astro` when it is older than 7.4.9 (the
 addon's steps say so), formats the copied files with its own Prettier configuration in one commit
-(the addon's files follow the template's `prettier.config.mjs`), and adds `src/components/ui/**/*.test.ts`
+(they are project code like any other file: no ignore entry, no override), and adds `src/components/ui/**/*.test.ts`
 to the `include` of its Vitest configuration when that lists only its own folders.
 
 ### B4. Carry out the page migration

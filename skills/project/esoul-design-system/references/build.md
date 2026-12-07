@@ -38,7 +38,7 @@ what the entry offers:
 |---|---|
 | A variant, slot or fix that a template component lacks | the project's copy: edit it |
 | Something specific to this project, composed of the components | an own component |
-| A widget the components do not offer | a project interactive component, which may be built on `reka-ui` |
+| A widget the components do not offer (carousel, mega menu, cookie banner) | an own component of the design system that composes other components, built on `reka-ui` where needed |
 | A one-off rule on a page | neither: ask which of the first three rows the need belongs to |
 
 The rule and its limits are `frontend.md` › Design system.
