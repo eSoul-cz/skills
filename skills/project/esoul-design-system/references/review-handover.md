@@ -42,6 +42,7 @@ block, each line carrying counts, names and paths, never "done":
       the Client approval column
 - [ ] Interactive tests, run locally with `test:a11y` (never in CI): <component: keyboard pattern,
       keyboard test pass/fail, axe violations> or none (no interactive component)
+- [ ] A migration's before/after comparison (`esoul-quality-gates`: `references/compare.md`): `assets/compare/<date>/report.md`, <CSS, JS and HTML bytes, Lighthouse medians: before → after> or none (not a migration)
 - [ ] Checks: `stylelint`, `eslint`, `tsc`/`astro check`, `storybook:build`, tests: <results>
 ```
 
