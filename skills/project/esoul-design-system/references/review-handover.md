@@ -32,7 +32,7 @@ block, each line carrying counts, names and paths, never "done":
 - [ ] Token inventory (`docs/design-system/tokens.md`): <N> tokens; names say the role; sections
       <n> primitives, <n> semantic, <n> component; merged duplicates: <list of sources → token>;
       changed values: <token: from → to, reason>; derived (type scale, shadows, focus ring): <list>;
-      candidates for the template's contract: <list or none>
+      candidates for the template's `tokens.css`: <list or none>
 - [ ] Component map (`docs/design-system/components.md`): <n> `template`, <n> `edited`, <n> `own`;
       the `edited` rows with their deviation rows: <list or none>; improvements offered back to app-templates: <links or none>
 - [ ] Screenshots: `assets/design-review/<date>/`, <n> pairs, verdicts: <n> match, <n> fixed,

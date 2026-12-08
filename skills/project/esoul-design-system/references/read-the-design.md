@@ -7,7 +7,9 @@ written from what is read here; the `.pen` stays unchanged.
 
 1. Call `get_app_state`: the open document, the selection and the documentation of `execute`. The
    open document is the project's `.pen` (`docs/design_pencil/<project>.pen`); open it in the app
-   when another file is shown. Call `read_skill` when Pencil's own design reference is needed.
+   when another file is shown. `execute` reads the document active in the Pencil app whatever its
+   `filePath` says, so confirm with `get_app_state` that the active editor is the project's `.pen`
+   before reading. Call `read_skill` when Pencil's own design reference is needed.
    `get_style` and `browser` serve designing and page capture, and this branch uses neither.
 2. When the MCP does not connect, say so and stop. Exported images under `docs/design_pencil/`
    compare but do not replace the read.
@@ -56,28 +58,32 @@ A row says:
 
 How to fill it:
 
-1. Name each semantic token as the project's `design-system/contract.css` names it, and give every token of that file a value. Read the file in the project's CSS root.
+1. Name each token as the project's `tokens.css` names it, and give every token of that file a row. Read the file in the project's CSS root: it holds a neutral value for every token the components read.
 2. Merge near-duplicates: values that no one tells apart in the design (`#1a1a1a` and `#1b1b1b`,
    15 px and 16 px spacing) become one token; record every source and the chosen value.
-3. Sort what remains into the sections. A role the design needs and `contract.css` lacks gets a
-   project semantic name and an entry in the hand-over as a candidate for the template's contract (offered back to `eSoul-cz/app-templates`, [build.md](build.md) §3). A component token appears only where the design makes one component differ, and only for a token a component defines.
+3. Sort what remains into the sections. A role the design needs and `tokens.css` lacks gets a
+   project token and an entry in the hand-over as a candidate for the template's `tokens.css` (offered back to `eSoul-cz/app-templates`, [build.md](build.md) §3). A component token appears only where the design makes one component differ, and only for a token a component defines.
+   A token the design does not set keeps its neutral value, and its row says "neutral, not in the design".
 4. Derive what Pencil cannot hold (type scale `--step--1` … `--step-5`, shadows, the focus ring, z
    layers) from the frames; their design source reads `derived` with the reasoning.
 5. Map theme axes: colour mode becomes `light-dark()` in the value, other axes become `[data-theme]`
    and `[data-density]` blocks.
 
 Done when every variable and every distinct raw value of the frames is a row or listed as merged
-into one, every token of `contract.css` has a value, every change carries a reason, and the
+into one, every token of `tokens.css` has a row, every change carries a reason, and the
 `Design read:` line names this run.
 
 ## 4. Write `tokens.css`
 
-The project's token file (`docs/design-system/README.md` names its path for the stack), written
-from the inventory in section order: primitives, then semantic values that reference them, then
-component tokens. `frontend.md` › CSS architecture decides the layer and the order.
+The project's token file (`docs/design-system/README.md` names its path for the stack) is the one
+token file: there is no separate kit file and no override file. Write the design's values into it
+in place, in the order it already has (primitives, then semantic values that reference them, then
+component tokens). Add the project's own tokens; remove no token that a component still reads.
+`frontend.md` › CSS architecture decides the layer and the order.
 
 Done when each inventory row has one declaration and each declaration one row (compare the two
-lists), and `stylelint` passes with `no-unknown-custom-properties`.
+lists), every token the components read is still declared, and `stylelint` passes with
+`no-unknown-custom-properties`.
 
 ## 5. Write the component map
 

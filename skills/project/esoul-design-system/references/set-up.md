@@ -25,13 +25,13 @@ Done when the entry is chosen and named to the person with the state that led to
 1. The record lists `design-system`; `esoul-guidelines.json` lists `package/design-system` and
    `docs/project_guidelines/` is rendered from it (`esoul-guidelines check` exits 0); `docs/design-system/`
    holds `README.md`, `tokens.md` and `components.md`.
-2. The addon's files are in the project: the foundation CSS (`<css-root>/design-system/`: `layers.css`, `reset.css`, `base.css`, `layout.css`, `utilities.css`, `contract.css`) and the token file; the components (`<js-root>/design-system/ui/<Name>/` with `<Name>.vue`, its CSS, its story and, for widgets, `<Name>.a11y.spec.ts`; in Astro `src/components/ui/<Name>/` and the Vue islands in `src/components/ui/vue/<Name>/`); the design-system entry (`index.ts`); `polyfills.ts`; the local lint modules (`design-system/lint/`: ESLint plugin and config, stylelint preset), `stylelint.config.mjs` and `playwright.a11y.config.ts` (paths also in `tools.md` › Design system and `docs/design-system/README.md`). Check that `package.json` has `reka-ui`, `@floating-ui/dom`, the polyfill packages, `stylelint-declaration-strict-value`, `@playwright/test`, `@axe-core/playwright` and the scripts `storybook`, `storybook:build`, `stylelint` and `test:a11y`. The components are project code,
+2. The addon's files are in the project: the foundation CSS (`<css-root>/design-system/`: `layers.css`, `reset.css`, `base.css`, `layout.css`, `utilities.css`) and the token file `tokens.css`; the components (`<js-root>/design-system/ui/<Name>/` with `<Name>.vue`, its CSS, its story and, for widgets, `<Name>.a11y.spec.ts`; in Astro `src/components/ui/<Name>/` and the Vue islands in `src/components/ui/vue/<Name>/`); the design-system entry (`index.ts`); `polyfills.ts`; the local lint modules (`design-system/lint/`: ESLint plugin and config, stylelint preset), `stylelint.config.mjs` and `playwright.a11y.config.ts` (paths also in `tools.md` › Design system and `docs/design-system/README.md`). Check that `package.json` has `reka-ui`, `@floating-ui/dom`, the polyfill packages, `stylelint-declaration-strict-value`, `@playwright/test`, `@axe-core/playwright` and the scripts `storybook`, `storybook:build`, `stylelint` and `test:a11y`. The components are project code,
    so nothing beyond the project's own dependencies is installed for them.
 3. The checks pass on the scaffold: `pnpm install`, `pnpm run storybook:build`, `stylelint`, `eslint`,
    the type check and the project's tests. `test:a11y` is a local step, so it is not part of this check
    and no Jenkinsfile runs it.
 4. Read the addon's steps in the bootstrap PR or in `docs/design-system/README.md` and note what the
-   scaffold still owes: the token file holds the contract's neutral values until the design is read.
+   scaffold still owes: `tokens.css` holds a neutral value for every token the components read until the design is read.
 
 Done when every item holds, or the missing one is named to the person and the work stops there (a layer
 or template release that is not available is not worked around). The next branch is
@@ -106,7 +106,7 @@ to the `include` of its Vitest configuration when that lists only its own folder
 
 ### B4. Carry out the page migration
 
-1. Read the migration section of `docs/design-system/README.md`: the ordered steps that rewrite the CSS entry onto `./design-system/layers.css`, `./design-system/contract.css` and `./tokens.css`. A step that removes what B2
+1. Read the migration section of `docs/design-system/README.md`: the ordered steps that rewrite the CSS entry onto `./design-system/layers.css`, then `./tokens.css`. A step that removes what B2
    already removed is done.
 2. Run the steps in the order given, one commit per step. A step the project cannot take yet goes to the
    person with its reason, and the README records it as deferred.
