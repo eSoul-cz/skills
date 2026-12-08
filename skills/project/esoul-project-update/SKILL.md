@@ -48,7 +48,7 @@ node "$SKILL_DIR/scripts/changelog.mjs" select --head "$AT/CHANGELOG.md" --base 
   --variant "$VARIANT" --variant-file "$AT/variants/$VARIANT.json" --template "$PROJECT/.esoul/template.json" > "$TMP/selection.json"
 ```
 
-The output lists `selected` entries oldest first, the `declined` ones with the project's reason, the `notApplicable` ones with their reason, and `order`: every added entry with its kind. Find each entry's commit with `git -C "$AT" log --reverse --format=%H -S"<title>" -- CHANGELOG.md | head -1`, for every entry in `order` (the deltas need all of them). Selection is a superset: read each selected entry's `Affects:` and move the ones that do not touch this project to the not-applicable list, saying why.
+The output lists `selected` entries oldest first, the `declined` ones with the project's reason, the `notApplicable` ones with their reason, and `order`: every added entry with its kind. Find each entry's commit with `git -C "$AT" log --reverse --format=%H -S"### <date>: <title>" -- CHANGELOG.md | head -1` (the heading line with its date: a bare `-S"<title>"` can match a later commit that only mentions the title), for every entry in `order` (the deltas need all of them). Selection is a superset: read each selected entry's `Affects:` and move the ones that do not touch this project to the not-applicable list, saying why.
 
 Show the user the selected, declined and not-applicable titles with their reasons before the first commit. For a selected entry the project will never take, offer to add it to `declined` with a one-sentence reason (title without the date); it leaves the selection and goes into `declined` of the plan in step 5.
 
