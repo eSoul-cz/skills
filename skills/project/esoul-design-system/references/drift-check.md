@@ -1,9 +1,9 @@
 # Drift check
 
-The design changed after the inventory and the map were written. Compare the design with them by
-meaning, and give the person a checklist. The check edits no token, component or story: the
-person decides, and the ticked items become a run of [read-the-design.md](read-the-design.md) and
-[build.md](build.md).
+The design changed after the inventory and the map were written, or the code no longer shows the
+design. Compare the design with them by meaning, and give the person a checklist. The check edits no
+token, component or story: the person decides, and the ticked items become a run of
+[read-the-design.md](read-the-design.md) and [build.md](build.md).
 
 ## 1. Scope
 
@@ -36,6 +36,10 @@ Set what the design says now against `docs/design-system/tokens.md` and the comp
   variant is a finding; so is one that vanished.
 - **Frames**: the elements of each changed frame against the map; an element without a row is a
   finding.
+- **Code against the design**: the token values and the look of the components against what the
+  Pencil read shows now. A difference is drift, and it is fixed towards the design, not by changing
+  the design to the code; the person confirms each fix in the review, and the inventory records it
+  (the row's `Change and reason`, or a `## Deviations` row).
 
 Done when every row whose source was in scope is classified as `unchanged in meaning` or a finding.
 
@@ -52,6 +56,7 @@ The checklist goes to the person in the conversation, and into the issue when th
 - [ ] Tokens to remove: <name, why no component reads it any more>
 - [ ] Component variants or slots to add in the project's copy: <component, variant, design source>
 - [ ] Own components to adjust: <component, what>
+- [ ] Code drift to fix towards the design: <token or component, code now → design, design source>
 - [ ] Deviations to approve: <frame, what differs, why>; each becomes a row of the `## Deviations`
       table
 - [ ] Stories to re-screenshot: <story, width>

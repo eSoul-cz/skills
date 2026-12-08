@@ -22,7 +22,9 @@ Done when every element of every frame in the slice traces to a map row with a s
    baseline status of the feature, before wrapping behaviour in script. A newer feature it suggests
    is taken only when `frontend.md` › Browser support allows it.
 3. Lay a page out with the layout primitives of the foundation CSS and set a component's look with its
-   variants (`data-*` attributes); styles live in the components and in own components.
+   variants (`data-*` attributes); styles live in the components and in own components. Inside the
+   design system a `style` attribute may set custom properties only (per-instance values, such as
+   `style="--columns: 3"`); everywhere else there is no `style` attribute.
 4. For how the CSS reaches the page (split per component by the bundler, the one global entry, an
    optional entry for a section with its own page shell), read `frontend.md` › CSS architecture;
    the code you write is the component and its styles, and the bundler does the rest.
@@ -36,13 +38,17 @@ what the entry offers:
 
 | The need | Goes to |
 |---|---|
-| A variant, slot or fix that a template component lacks | the project's copy: edit it |
+| A variant, slot or fix that a template component lacks, or the design's own version of a kit component | the project's copy: edit the kit component to the design |
 | Something specific to this project, composed of the components | an own component |
 | A widget the components do not offer (carousel, mega menu, cookie banner) | an own component of the design system that composes other components, built on `reka-ui` where needed |
 | A one-off rule on a page | neither: ask which of the first three rows the need belongs to |
 
 The rule and its limits are `frontend.md` › Design system.
 
+- **Reshape the kit**: the kit is the baseline the project edits to its design. Where the design
+  has its own version of a kit component, edit the kit component to the design (status `edited`,
+  reason in `## Deviations`), move every usage of the project's duplicate onto it and delete the
+  duplicate. An own component is only for what the kit lacks.
 - **Edit a copy**: the components are the project's code, so change the component's `.vue` or `.astro`
   file, its CSS and its story directly, reading tokens only. Keep the change small and inside the
   component's own files. Record every deliberate deviation from the template's version in

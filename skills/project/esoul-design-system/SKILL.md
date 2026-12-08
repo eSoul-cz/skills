@@ -33,6 +33,11 @@ to the rule: read the section a branch names before you start it.
   it); the components are project code, so a page still imports from the entry and never from a
   component file. `reka-ui` is an ordinary dependency: a project widget of its own may build on it
   (`frontend.md` › Project interactive components).
+- The kit is the baseline the project reshapes: where the design has its own version of a kit
+  component, edit the kit component to the design and remove the project's duplicate; own components
+  only for what the kit lacks ([references/build.md](references/build.md) §3). Inside the design system a `style` attribute
+  may set custom properties only; elsewhere there is no `style` attribute. Where the code and
+  the design differ, the design wins ([references/drift-check.md](references/drift-check.md)).
 - Keep the three documents of `docs/design-system/` true: `README.md` (how-to, from the addon),
   `tokens.md` (token inventory), `components.md` (component map). A later branch compares against
   them, so a change of tokens or components lands in them in the same commit.

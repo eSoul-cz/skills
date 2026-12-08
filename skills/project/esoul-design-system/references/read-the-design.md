@@ -22,7 +22,9 @@ its documentation.
 Use the read operations that `get_app_state` documents. Take, with node names and IDs:
 
 1. **Variables**: name, type, the value per theme axis (`mode`, `spacing`, others) and each alias.
-2. **Components**: every reusable component with its variants and states.
+2. **Components**: every reusable component with its variants and states. A design whose repeated
+   elements are named frames rather than reusable components (`Pill …`, `Card N`) is mapped by
+   name family: one family is one entry, with one example node ID.
 3. **Frames**: every screen frame at 390 and 1440 px (screen codes such as `B1`), and the states
    the design shows as separate frames.
 4. **Raw values**: every colour, space, radius, type and shadow value a frame uses without a
@@ -68,6 +70,9 @@ How to fill it:
    layers) from the frames; their design source reads `derived` with the reasoning.
 5. Map theme axes: colour mode becomes `light-dark()` in the value, other axes become `[data-theme]`
    and `[data-density]` blocks.
+6. A design that has no spacing scale: keep the kit's `--space-*` and record the in-between values
+   as literals of the components that use them (in the `## Deviations` table, with the component);
+   the person decides otherwise.
 
 Done when every variable and every distinct raw value of the frames is a row or listed as merged
 into one, every token of `tokens.css` has a row, every change carries a reason, and the
@@ -91,10 +96,10 @@ lists), every token the components read is still declared, and `stylelint` passe
 the table `| Pencil component › variant | Component | Props / variant | Status |`, and `## Deviations` (the table `| Component | What differs from the template | Reason | Client approval |`). One row per Pencil
 component and variant:
 
-- **Pencil component › variant**: name with the variant or state, and the node ID.
+- **Pencil component › variant**: name with the variant or state, and the node ID; for a name family (§2), the family and one example node ID.
 - **Component** and **Props / variant**: the `App*` export and the prop or `data-*` variant that carries it, read from the design-system entry and from the components' stories (`<Name>.stories.ts` beside each component; Astro: the `.astro` file). A native element
   that the foundation's base layer styles is named as that element.
-- **Status**: `template` (the copy as the addon shipped it), `edited` (the copy changed; the reason in the Deviations table; [build.md](build.md) §3 decides where a change goes) or `own` (a project's component that is not from the template).
+- **Status**: `template` (the copy as the addon shipped it), `edited` (the copy changed; the reason in the Deviations table; [build.md](build.md) §3 decides where a change goes) or `own` (a project's component that is not from the template). Where the design has its own version of a kit component, the row names that kit component with status `edited`, never a second component beside it; `own` is for what the kit lacks.
 
 The "Poznámka — …" notes that apply go into the row's variant cell.
 
