@@ -1,7 +1,8 @@
 # Build
 
-Pages, components, own components and stories from the component map. Pages compose components, and
-components read tokens; the template components and the project's own components are all project code.
+Pages, components, own components and stories from the component map. A page writes its own HTML and
+layout from the layout classes, the utilities and the components; components read tokens; the template
+components and the project's own components are all project code.
 
 ## 1. Take the slice
 
@@ -13,7 +14,10 @@ components read tokens; the template components and the project's own components
 
 Done when every element of every frame in the slice traces to a map row with a status.
 
-## 2. Compose
+## 2. Write the page
+
+A page (and an application component) is not bound to the component model: it is its own HTML, laid
+out with the classes of the foundation CSS, and it uses components where the design shows one.
 
 1. Import components from the design-system entry: `@/design-system` in Vue (Laravel and LSR), and
    `src/components/ui/index.ts` in Astro. It re-exports each component from its own file and the project's
@@ -21,15 +25,36 @@ Done when every element of every frame in the slice traces to a map row with a s
 2. Take native elements first: ask `modern-web-guidance` when installed, otherwise the MDN
    baseline status of the feature, before wrapping behaviour in script. A newer feature it suggests
    is taken only when `frontend.md` › Browser support allows it.
-3. Lay a page out with the layout primitives of the foundation CSS and set a component's look with its
-   variants (`data-*` attributes); styles live in the components and in own components. Inside the
-   design system a `style` attribute may set custom properties only (per-instance values, such as
-   `style="--columns: 3"`); everywhere else there is no `style` attribute.
-4. For how the CSS reaches the page (split per component by the bundler, the one global entry, an
+3. Write the page's structure as semantic HTML and lay it out with the **layout primitives**, which
+   are classes of `layout.css`, used directly in the markup: `app-stack`, `app-cluster`, `app-grid`,
+   `app-center`, `app-sidebar`, with `data-gap`, `data-align`, `data-columns` and the other `data-*`
+   variants they offer (`<ul class="app-grid" data-columns="2 4">`: 2 columns, 4 from the large
+   breakpoint; without `data-columns` the grid fills by minimum width). There are no `AppStack`,
+   `AppCluster`, `AppGrid`, `AppCenter` or `AppSidebar` components. General styling that applies to
+   any element (visually hidden, no wrap, balanced text, alignment) is a **utility class** from
+   `utilities.css`; a missing one is added there (tokens only, small, single-purpose, named for what it
+   does), never one utility per spacing or colour value.
+4. A component's look is set with its variants (`data-variant`, `data-size`: `data-*` attributes style
+   the variants and states of the thing they sit on); styles live in the components and in
+   the foundation CSS. A scoped `<style>` block in a page or an application component is
+   discouraged and the lint reports it as a warning: ask whether the rule belongs in a component, a
+   layout primitive or a utility (§3). Inside the design system a `style` attribute may set custom
+   properties only (per-instance values, such as `style="--columns: 3"`); everywhere else there is no
+   `style` attribute.
+5. For how the CSS reaches the page (split per component by the bundler, the one global entry, an
    optional entry for a section with its own page shell), read `frontend.md` › CSS architecture;
-   the code you write is the component and its styles, and the bundler does the rest.
+   the code you write is the page's markup, the component and its styles, and the bundler does the rest.
 
-Done when each frame renders from the entry's components alone, with the design's notes applied.
+Done when each frame renders from the page's own markup, the layout classes, the utilities and the
+entry's components, with the design's notes applied, and no page carries an `App` layout component, a
+`style` attribute or a `<style>` block that a component, primitive or utility should own.
+
+### When a structure becomes a component
+
+A component exists when it has behaviour, CSS of its own, or when pages reuse the same structure for
+different content: then it is a light reusable component, even without styles or behaviour of its own
+(it composes classes and other components). A structure used once stays in the page's HTML. Before you
+extract, count the pages that use it: the second use with different content is the signal, one page is not.
 
 ## 3. Decide where a need lives
 
@@ -39,9 +64,11 @@ what the entry offers:
 | The need | Goes to |
 |---|---|
 | A variant, slot or fix that a template component lacks, or the design's own version of a kit component | the project's copy: edit the kit component to the design |
-| Something specific to this project, composed of the components | an own component |
+| A structure that pages reuse with different content, or that has behaviour or CSS of its own | an own component (light, when it only composes classes and components) |
 | A widget the components do not offer (carousel, mega menu, cookie banner) | an own component of the design system that composes other components, built on `reka-ui` where needed |
-| A one-off rule on a page | neither: ask which of the first three rows the need belongs to |
+| Arrangement or spacing of one page | the layout classes in that page's markup |
+| A general single-purpose style that any element may need | a utility class in `utilities.css` |
+| A one-off rule on a page | neither a `<style>` block nor a `style` attribute: ask which of the rows above the need belongs to |
 
 The rule and its limits are `frontend.md` › Design system.
 
@@ -59,7 +86,8 @@ The rule and its limits are `frontend.md` › Design system.
   template changelog entry; this project takes it through `esoul-project-update`, which merges it
   against the local edit, or the project declines it with a reason.
 - **Own component**: a Vue component or Astro component in the project's design-system folder, built
-  from the components; its styles live in a `<style>` block there, read tokens only, and sit in
+  from layout classes and the components, once it meets the threshold above; its styles live in the
+  component's own CSS file, read tokens only, and sit in
   the layer `frontend.md` › CSS architecture names. Export it from the entry, then set its map row
   to `own`.
 - **Interactive component**: a component with behaviour of its own (keyboard control, focus
@@ -68,7 +96,7 @@ The rule and its limits are `frontend.md` › Design system.
   hand-written) and the APG pattern to follow; name the pattern in the map row's notes. It needs the
   keyboard test of its pattern and an axe scan (`testing.md` › Design-system tests), the
   `*.a11y.spec.ts` beside the component, run locally with `test:a11y`, never in CI; an own component that
-  only composes components or native elements needs neither.
+  only composes classes, components or native elements needs neither.
 
 Done when every row that needs a change is made in the project's copy and recorded, every general improvement is offered to the person as a pull request or issue for app-templates, and every own component is exported from the entry and
 listed in the map.

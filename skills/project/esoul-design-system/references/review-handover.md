@@ -35,6 +35,7 @@ block, each line carrying counts, names and paths, never "done":
       candidates for the template's `tokens.css`: <list or none>
 - [ ] Component map (`docs/design-system/components.md`): <n> `template`, <n> `edited`, <n> `own`;
       the `edited` rows with their deviation rows: <list or none>; improvements offered back to app-templates: <links or none>
+- [ ] Pages (`build.md` §2): layout written with the layout classes and utilities, no `App` layout component; scoped `<style>` blocks outside the design system: <list with the reason, or none>; utilities added: <list or none>; structures made components because pages reuse them: <list or none>
 - [ ] Screenshots: `assets/design-review/<date>/`, <n> pairs, verdicts: <n> match, <n> fixed,
       <n> deviation
 - [ ] Deviations needing client approval (the `## Deviations` tables of `tokens.md` and

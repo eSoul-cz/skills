@@ -103,8 +103,17 @@ component and variant:
 
 The "Poznámka — …" notes that apply go into the row's variant cell.
 
+A frame's **layout** is not a component. The stacks, rows, grids, centred columns and sidebar splits
+of a Pencil frame (auto-layout direction, gap, alignment, wrapping, column counts) map to the layout
+classes `app-stack`, `app-cluster`, `app-grid`, `app-center` and `app-sidebar` with their `data-*`
+variants (the gap is the nearest `data-gap` step, a column count is `data-columns`), and general styling
+of one element to a utility class. They get no row in the map; the build writes them in the page's
+markup. A frame element gets a row only when it is a component of the design (§2) or a structure that
+several frames reuse with different content ([build.md](build.md) §2, When a structure becomes a
+component). A structure of one frame only stays in that page's HTML.
+
 Done when every component and variant has one row with a status, every frame's elements trace to
-rows, and each row that needs a change names the variant or slot and its design source.
+rows or to layout classes, and each row that needs a change names the variant or slot and its design source.
 
 Commit the inventory, `tokens.css` and the component map as commits of their own, so the person
 can review names and tiers before components follow.

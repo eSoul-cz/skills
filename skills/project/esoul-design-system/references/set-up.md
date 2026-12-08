@@ -112,7 +112,11 @@ to the `include` of its Vitest configuration when that lists only its own folder
    person with its reason, and the README records it as deferred.
 3. For every page or component that used shadcn-vue or Tailwind classes, list the existing component in
    `docs/design-system/components.md` with the design-system component or own component that replaces it. Where the project has its own component beside a kit component that the design shows as one (a pair such as its own card and the kit's card), list each pair, edit the kit component to the design ([build.md](build.md) §3), move the project's usages onto it and remove the duplicate. Then rebuild
-   each page through [build.md](build.md). A project without a Pencil design takes the neutral token values of the addon and still builds through that reference.
+   each page through [build.md](build.md). A single-use layout wrapper (a component that only arranges
+   its children for one page, or Tailwind flex, grid and spacing classes) becomes markup with the layout
+   classes (`app-stack`, `app-cluster`, `app-grid`, `app-center`, `app-sidebar`) and utilities in the
+   page, and gets no component or map row; a structure repeated on several pages with different content
+   becomes a light component ([build.md](build.md) §2, When a structure becomes a component). A project without a Pencil design takes the neutral token values of the addon and still builds through that reference.
 4. Run `stylelint`, `eslint`, `tsc` (`astro check` in Astro) and `storybook:build`, and the project's own
    tests.
 

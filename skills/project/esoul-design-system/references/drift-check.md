@@ -35,7 +35,8 @@ Set what the design says now against `docs/design-system/tokens.md` and the comp
 - **Map rows**: the variants and states of each component now against the row; a component's new
   variant is a finding; so is one that vanished.
 - **Frames**: the elements of each changed frame against the map; an element without a row is a
-  finding.
+  finding, unless it is layout (stacks, rows, grids: layout classes, [read-the-design.md](read-the-design.md) §5)
+  or a structure of that one page.
 - **Code against the design**: the token values and the look of the components against what the
   Pencil read shows now. A difference is drift, and it is fixed towards the design, not by changing
   the design to the code; the person confirms each fix in the review, and the inventory records it

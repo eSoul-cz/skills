@@ -21,7 +21,7 @@ to the rule: read the section a branch names before you start it.
 |---|---|
 | set-up | `tools.md` › Design system (migration: also the layer `package/tailwind-shadcn`) |
 | read the design | `frontend.md` › Design tokens, › CSS architecture, › Design to component map |
-| build | `frontend.md` › Design system (› Project interactive components), › CSS architecture, › Pages from components, › Browser support, › Design-system exceptions; `testing.md` › Design-system tests |
+| build | `frontend.md` › Design system (› Project interactive components), › CSS architecture, › Pages and components, › Browser support, › Design-system exceptions; `testing.md` › Design-system tests |
 | review hand-over | `testing.md` › Design-system tests; `frontend.md` › Design-system exceptions |
 | drift check | `frontend.md` › Design tokens, › Design to component map |
 
@@ -35,7 +35,10 @@ to the rule: read the section a branch names before you start it.
   (`frontend.md` › Project interactive components).
 - The kit is the baseline the project reshapes: where the design has its own version of a kit
   component, edit the kit component to the design and remove the project's duplicate; own components
-  only for what the kit lacks ([references/build.md](references/build.md) §3). Inside the design system a `style` attribute
+  only for what the kit lacks ([references/build.md](references/build.md) §3). A page writes its own HTML
+  with the layout classes (`app-stack`, `app-cluster`, `app-grid`, `app-center`, `app-sidebar`), the
+  utilities and the components; a structure becomes a component only at the threshold of
+  [references/build.md](references/build.md) §2. Inside the design system a `style` attribute
   may set custom properties only; elsewhere there is no `style` attribute. Where the code and
   the design differ, the design wins ([references/drift-check.md](references/drift-check.md)).
 - Keep the three documents of `docs/design-system/` true: `README.md` (how-to, from the addon),
