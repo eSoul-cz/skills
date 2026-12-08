@@ -49,6 +49,8 @@ Otherwise read its report, grouped as created, merged, appended, inserted, kept 
 3. **A guideline source** the addon merged into `esoul-guidelines.json` (an external addon that is also a source): name it in the PR. A third-party source needs an ADR that names it (`esoul-project-lifecycle` audit reports it otherwise), and a rule it replaces is named in the PR (`esoul-guidelines` › Project exceptions).
 4. **Steps**: follow each printed manual step that belongs in the repository (keys in `.env.example`, deployment documentation, the project's own config); migrations, secrets and deploy actions are not run: list them under Deploy notes with the person who owes them (`apply.md` › Migration notes).
 
+5. **Declined groups**: when `.esoul/template.json` has a `declined` item with `files` (a group of an adoption, [adopt.md](adopt.md)) that lists a folder the addon writes into (`src/` for `design-system`), narrow it to the project's own subfolders and tell the user which group changed.
+
 Done when every group of the report is accounted for and every step is done or listed.
 
 ## 4. Verify and open the PR

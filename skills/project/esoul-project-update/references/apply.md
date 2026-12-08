@@ -41,9 +41,19 @@ For every file in the delta (`git -C "$TV" diff --name-status -M <from> <to>`), 
 | Deleted | Project file equals the base: delete it. It differs: a conflict, keep it |
 | Renamed | Apply the rename when the project still has the old file unchanged; otherwise a conflict |
 
+**The project's Prettier.** When the project formats its files with its own Prettier configuration that differs from the template's, or an entry says the copied files follow the project's Prettier, every hunk the project reformatted conflicts against an unformatted base. Before `git merge-file`, format the base and the template side with the project's configuration, keeping the file's extension so that Prettier picks the parser:
+
+```bash
+mkdir -p "$TMP/fmt" && git show <from>:<path> > "$TMP/fmt/base.<ext>" && git show <to>:<path> > "$TMP/fmt/theirs.<ext>"
+(cd "$PROJECT" && pnpm exec prettier --config <project config> --write "$TMP/fmt/base.<ext>" "$TMP/fmt/theirs.<ext>")
+git merge-file -p "$PROJECT/<path>" "$TMP/fmt/base.<ext>" "$TMP/fmt/theirs.<ext>" > merged
+```
+
+Only the two sides are formatted; the project file stays as it is, and a file that Prettier does not format is merged as it is. Use the project's package manager for `prettier` when it is not `pnpm`.
+
 The variant root is the project root; a project that moved the file reports a conflict for it. Binary files and `.esoul/template.json` are not merged (`.esoul/template.json` is written in the record step). Skip generated files: `docs/project_guidelines/`, the guidelines block of `AGENTS.md`, `esoul-guidelines.lock` and lock files come from `esoul-guidelines sync` and the package manager after the manifest change.
 
-Conflicts: keep the project side (`git merge-file --ours`) and write the project side clean, without markers, then check that every `@esoul-slot` line of the template file is still in it: a conflict that keeps the project side drops them, and a line that is gone makes `addon:apply` refuse; put it back as [adopt.md](adopt.md) step 3 of "`commit: null`" describes. Record each as `<path>: <what the template changed, what the project kept>`; the entry's status is then `conflict`, its commit is still made, and a later run offers the entry again, merging cleanly whatever already landed. When keeping the project side would break the entry's intent (the migration note needs the template's version), stop that entry, tell the user, and set `skipped` with the reason.
+Conflicts: keep the project side (`git merge-file --ours`) and write the project side clean, without markers, then check that every `@esoul-slot` line of the template file is still in it: a conflict that keeps the project side drops them, and a line that is gone makes `addon:apply` refuse; put it back as [adopt.md](adopt.md) step 3 of "`commit: null`" describes. Record each as `<path>: <what the template changed, what the project kept>`; the entry's status is then `conflict` (except as the next sentence says), its commit is still made, and a later run offers the entry again, merging cleanly whatever already landed. A conflict where the project keeps its side only for a comment or for formatting, while the entry's change (code, imports, values) is fully applied, does not make the entry a `conflict`: it is `applied`, and the commit body names the kept hunk (`<path>: kept the project's <comment|formatting> at <place>`). `conflict` stays for kept code; otherwise the record never advances past such an entry. When keeping the project side would break the entry's intent (the migration note needs the template's version), stop that entry, tell the user, and set `skipped` with the reason.
 
 ## Migration notes
 
@@ -89,8 +99,8 @@ When `esoul-guidelines.json` has a `sources` item whose `url` equals the addon's
 
 | Status | When |
 | --- | --- |
-| `applied` | delta merged without keeping the project side, migration actions done or listed under Deploy notes; also when everything was already present |
-| `conflict` | at least one file kept the project side |
+| `applied` | delta merged without keeping the project side (a kept comment or formatting hunk, named in the commit body, does not count), migration actions done or listed under Deploy notes; also when everything was already present |
+| `conflict` | at least one file kept project code (anything beyond a comment or formatting) |
 | `skipped` | the entry was not applied (decision, secret, tool, remote action, breaking project customisation); reason recorded |
 | `not-applicable` | the entry does not touch the project (from the `notApplicable` list, empty delta) |
 
