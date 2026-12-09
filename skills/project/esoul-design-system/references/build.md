@@ -99,6 +99,10 @@ The rule and its limits are `frontend.md` › Design system.
   `@font-face` and `@property` excepted; prefix keyframe names with the component name). Tokens only,
   rem only; the layer is the one `frontend.md` › CSS architecture names. Export it from the entry
   (`ui/index.ts`; a Vue island of an Astro stack also from `ui/vue.ts`), then set its map row to `own`.
+  A component that restyles the class of a nested component writes its selector one class stronger than
+  that component's own rule (`.app-card .app-button` over `.app-button`): scoped attributes no longer add
+  weight and the order of the production CSS is not stable, so the layer and the extra class decide, never
+  `!important` or a longer chain (`frontend.md` › CSS architecture, the bullet on selectors).
 - **Interactive component**: a component with behaviour of its own (keyboard control, focus
   management, ARIA) that no widget of the design system or native element provides. `frontend.md` ›
   Project interactive components gives the order of choice (native element, then `reka-ui`, then
@@ -128,7 +132,10 @@ cost a stories file per component to write and keep true, and a longer `storyboo
 3. On `yes`: a story beside each own component for every variant and state, in the component's folder,
    named after the component file so that the two forms do not collide: `<Name>.astro.stories.ts`
    (Astro) and `<Name>.vue.stories.ts` (Vue); a component with both forms has both files, with
-   distinguishable Storybook titles. On `no`: write no stories file for an own component.
+   distinguishable Storybook titles. Card-like stories lay their instances out with `inColumns()` from
+   `ui/storyLayouts.ts`. A component that needs a list or `dl` wrapper, or icon components, to be shown
+   gets a story-only `<Name>Example.astro` in its folder, used by the story and never exported from the
+   entry. On `no`: write no stories file for an own component.
 4. An own interactive widget keeps its `<Name>.a11y.spec.ts` (keyboard test and axe scan, `testing.md` ›
    Design-system tests; run with `test:a11y` locally, never in CI) whatever the answer: it is a test, not
    a story. The spec drives the built Storybook, so a widget keeps the story states its spec loads and
