@@ -116,7 +116,7 @@ to the `include` of its Vitest configuration when that lists only its own folder
    its children for one page, or Tailwind flex, grid and spacing classes) becomes markup with the layout
    classes (`app-stack`, `app-cluster`, `app-grid`, `app-center`, `app-sidebar`) and utilities in the
    page, and gets no component or map row; a structure repeated on several pages with different content
-   becomes a light component ([build.md](build.md) §2, When a structure becomes a component). A component that the rebuild keeps or adds is one folder `ui/<Name>/` with its CSS in `<Name>.css` and no `<style>` block ([build.md](build.md) §3, Own component). A project without a Pencil design takes the neutral token values of the addon and still builds through that reference.
+   becomes a light component ([build.md](build.md) §2, When a structure becomes a component). A component that the rebuild keeps or adds is one folder `ui/<Name>/` with its CSS in `<Name>.css` and no `<style>` block ([build.md](build.md) §3, Own component); its stories follow the project's recorded answer under the component map, asked once ([build.md](build.md) §4). A project without a Pencil design takes the neutral token values of the addon and still builds through that reference.
 4. Run `stylelint`, `eslint`, `tsc` (`astro check` in Astro) and `storybook:build`, and the project's own
    tests.
 

@@ -9,8 +9,8 @@ compatibility: The Pencil MCP server with the desktop app open on the project's 
 The route from a Pencil design to code on the components of the `design-system` addon, which the
 project **owns**: the foundation and every component are copied into it (by the template build or
 `addon:apply design-system`) and edited there freely, as with shadcn. The agent **reads** the design
-through the Pencil MCP, **writes** the tokens, edits the components, adds own components and stories by
-hand, and a person **reviews**. Nothing is exported or synced; the design and the code meet only through the token
+through the Pencil MCP, **writes** the tokens, edits the components, adds own components by
+hand (and their stories when the project opts in), and a person **reviews**. Nothing is exported or synced; the design and the code meet only through the token
 inventory and the component map in `docs/design-system/`.
 
 The rules live in the guideline layer `package/design-system`, rendered into the project's
@@ -42,8 +42,9 @@ to the rule: read the section a branch names before you start it.
   may set custom properties only; elsewhere there is no `style` attribute. Where the code and
   the design differ, the design wins ([references/drift-check.md](references/drift-check.md)).
 - A design-system component is one folder `ui/<Name>/` (in Astro stacks `src/components/ui/<Name>/`):
-  `<Name>.astro` and/or `<Name>.vue`, `<Name>.css`, `<Name>.astro.stories.ts` and/or
-  `<Name>.vue.stories.ts`. Its CSS is the file `<Name>.css`, modelled on the kit's `AppButton.css`
+  `<Name>.astro` and/or `<Name>.vue`, `<Name>.css`, and the stories `<Name>.astro.stories.ts` and/or
+  `<Name>.vue.stories.ts` (the template's components have them; an own component only when the
+  project opted in, [references/build.md](references/build.md) §4). Its CSS is the file `<Name>.css`, modelled on the kit's `AppButton.css`
   (everything in `@layer components`, every selector rooted at `.app-<name>`), imported by the component;
   it has no `<style>` block and no `:global()` ([references/build.md](references/build.md) §3).
 - Keep the three documents of `docs/design-system/` true: `README.md` (how-to, from the addon),

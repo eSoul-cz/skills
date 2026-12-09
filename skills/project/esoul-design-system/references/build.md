@@ -1,6 +1,6 @@
 # Build
 
-Pages, components, own components and stories from the component map. A page writes its own HTML and
+Pages, components, own components and, when the project wants them, stories from the component map. A page writes its own HTML and
 layout from the layout classes, the utilities and the components; components read tokens; the template
 components and the project's own components are all project code.
 
@@ -88,8 +88,8 @@ The rule and its limits are `frontend.md` › Design system.
 - **Own component**: a folder `ui/<Name>/` in the project's design-system folder (`src/components/ui/<Name>/` in the Astro stacks),
   built from layout classes and the components, once it meets the threshold above. The folder holds
   everything of the component: `<Name>.astro` and/or `<Name>.vue` (a component with both forms has both
-  files in the one folder and both import the one `<Name>.css`), `<Name>.css`, the stories
-  (§4) and, for a widget, `<Name>.a11y.spec.ts`. No `<style>` block in it, Astro or Vue: the component
+  files in the one folder and both import the one `<Name>.css`), `<Name>.css`, the stories when the
+  project has opted in (§4) and, for a widget, `<Name>.a11y.spec.ts`. No `<style>` block in it, Astro or Vue: the component
   imports its CSS (`import './<Name>.css';` in the Astro frontmatter or the Vue `<script setup>`), and the lint
   `design-system/no-style-block` is an error inside the design system. The CSS file is global CSS
   scoped by name, as in the kit's `AppButton.css`: the layer order statement, then everything inside
@@ -112,15 +112,31 @@ listed in the map.
 
 ## 4. Stories
 
-A story beside each own component for every variant and state, in the component's folder, named after
-the component file so that the two forms do not collide: `<Name>.astro.stories.ts` (Astro) and
-`<Name>.vue.stories.ts` (Vue); a component with both forms has both files, with distinguishable Storybook titles. The template components
-come with their own stories, and a component edited in step 3 gets its story updated in the same
-commit. An interactive component also gets the keyboard and axe tests of `testing.md` ›
-Design-system tests (`*.a11y.spec.ts`, run with `test:a11y` locally, never in CI).
+The template components keep their stories, and a component edited in step 3 gets its story updated in
+the same commit. The stories of the project's **own** components are opt-in. They give the Storybook
+catalogue of every variant and state and the axe scan of `stories.a11y.spec.ts` over every story; they
+cost a stories file per component to write and keep true, and a longer `storybook:build` and scan.
 
-Done when `storybook:build` succeeds, every own component variant and every edited component variant has a story, and every
-interactive component has its keyboard and axe tests.
+1. Read the line under the component map in `docs/design-system/components.md`:
+   `Stories for own components: yes (<date>)` or `no (<date>)`. A line that exists is followed without
+   asking again, in this run and the later ones.
+2. Without the line, ask the person once for the project (the `ask` form: one decision, what the stories
+   give and what they cost as above, a recommendation preselected: `yes` when the design review
+   compares components by story screenshots or the project has own interactive widgets, `no`
+   otherwise). Write the answer as that line under the map, in the commit that adds the first own
+   component.
+3. On `yes`: a story beside each own component for every variant and state, in the component's folder,
+   named after the component file so that the two forms do not collide: `<Name>.astro.stories.ts`
+   (Astro) and `<Name>.vue.stories.ts` (Vue); a component with both forms has both files, with
+   distinguishable Storybook titles. On `no`: write no stories file for an own component.
+4. An own interactive widget keeps its `<Name>.a11y.spec.ts` (keyboard test and axe scan, `testing.md` ›
+   Design-system tests; run with `test:a11y` locally, never in CI) whatever the answer: it is a test, not
+   a story. The spec drives the built Storybook, so a widget keeps the story states its spec loads and
+   the hand-over names them.
+
+Done when the answer is recorded under the map, `storybook:build` succeeds, every edited template
+component variant has its story, every own component variant has a story when the answer is `yes` and
+no own stories file exists when it is `no`, and every interactive component has its keyboard and axe tests.
 
 ## 5. Check
 
