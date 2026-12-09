@@ -36,6 +36,7 @@ block, each line carrying counts, names and paths, never "done":
 - [ ] Component map (`docs/design-system/components.md`): <n> `template`, <n> `edited`, <n> `own`;
       the `edited` rows with their deviation rows: <list or none>; improvements offered back to app-templates: <links or none>
 - [ ] Pages (`build.md` §2): layout written with the layout classes and utilities, no `App` layout component; scoped `<style>` blocks outside the design system: <list with the reason, or none>; utilities added: <list or none>; structures made components because pages reuse them: <list or none>
+- [ ] Components (`build.md` §3): each own or edited component is one folder `ui/<Name>/` with its `<Name>.css` (rooted at `.app-<name>`, in `@layer components`), its stories and no `<style>` block (`design-system/no-style-block`, `design-system/component-scope`: <pass or the findings>): <list of folders or none>
 - [ ] Screenshots: `assets/design-review/<date>/`, <n> pairs, verdicts: <n> match, <n> fixed,
       <n> deviation
 - [ ] Deviations needing client approval (the `## Deviations` tables of `tokens.md` and

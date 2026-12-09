@@ -97,7 +97,7 @@ the table `| Pencil component › variant | Component | Props / variant | Status
 component and variant:
 
 - **Pencil component › variant**: name with the variant or state, and the node ID; for a name family (§2), the family and one example node ID.
-- **Component** and **Props / variant**: the `App*` export and the prop or `data-*` variant that carries it, read from the design-system entry and from the components' stories (`<Name>.stories.ts` beside each component; Astro: the `.astro` file). A native element
+- **Component** and **Props / variant**: the `App*` export and the prop or `data-*` variant that carries it, read from the design-system entry and from the components' stories (`<Name>.vue.stories.ts` or `<Name>.astro.stories.ts` in the component's folder `ui/<Name>/`; Astro: the `.astro` file). A native element
   that the foundation's base layer styles is named as that element.
 - **Status**: `template` (the copy as the addon shipped it), `edited` (the copy changed; the reason in the Deviations table; [build.md](build.md) §3 decides where a change goes) or `own` (a project's component that is not from the template). Where the design has its own version of a kit component, the row names that kit component with status `edited`, never a second component beside it; `own` is for what the kit lacks.
 

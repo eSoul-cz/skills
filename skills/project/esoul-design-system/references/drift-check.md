@@ -40,7 +40,7 @@ Set what the design says now against `docs/design-system/tokens.md` and the comp
 - **Code against the design**: the token values and the look of the components against what the
   Pencil read shows now. A difference is drift, and it is fixed towards the design, not by changing
   the design to the code; the person confirms each fix in the review, and the inventory records it
-  (the row's `Change and reason`, or a `## Deviations` row).
+  (the row's `Change and reason`, or a `## Deviations` row). A fix to a component's look goes into the `<Name>.css` of its folder `ui/<Name>/`, never into a `<style>` block.
 
 Done when every row whose source was in scope is classified as `unchanged in meaning` or a finding.
 

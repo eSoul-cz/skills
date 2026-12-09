@@ -20,8 +20,8 @@ A page (and an application component) is not bound to the component model: it is
 out with the classes of the foundation CSS, and it uses components where the design shows one.
 
 1. Import components from the design-system entry: `@/design-system` in Vue (Laravel and LSR), and
-   `src/components/ui/index.ts` in Astro. It re-exports each component from its own file and the project's
-   own components, so a page never imports a component file or `reka-ui` directly.
+   `src/components/ui/index.ts` in Astro (`src/components/ui/vue.ts` for a Vue island). It re-exports each
+   component from its folder and the project's own components, so a page never imports a component file or `reka-ui` directly.
 2. Take native elements first: ask `modern-web-guidance` when installed, otherwise the MDN
    baseline status of the feature, before wrapping behaviour in script. A newer feature it suggests
    is taken only when `frontend.md` › Browser support allows it.
@@ -35,9 +35,9 @@ out with the classes of the foundation CSS, and it uses components where the des
    `utilities.css`; a missing one is added there (tokens only, small, single-purpose, named for what it
    does), never one utility per spacing or colour value.
 4. A component's look is set with its variants (`data-variant`, `data-size`: `data-*` attributes style
-   the variants and states of the thing they sit on); styles live in the components and in
-   the foundation CSS. A scoped `<style>` block in a page or an application component is
-   discouraged and the lint reports it as a warning: ask whether the rule belongs in a component, a
+   the variants and states of the thing they sit on); styles live in each component's own `<Name>.css`
+   and in the foundation CSS. A scoped `<style>` block in a page or an application component is
+   discouraged and the lint reports it as a warning (inside the design system it is an error): ask whether the rule belongs in a component, a
    layout primitive or a utility (§3). Inside the design system a `style` attribute may set custom
    properties only (per-instance values, such as `style="--columns: 3"`); everywhere else there is no
    `style` attribute.
@@ -76,20 +76,29 @@ The rule and its limits are `frontend.md` › Design system.
   has its own version of a kit component, edit the kit component to the design (status `edited`,
   reason in `## Deviations`), move every usage of the project's duplicate onto it and delete the
   duplicate. An own component is only for what the kit lacks.
-- **Edit a copy**: the components are the project's code, so change the component's `.vue` or `.astro`
-  file, its CSS and its story directly, reading tokens only. Keep the change small and inside the
-  component's own files. Record every deliberate deviation from the template's version in
+- **Edit a copy**: the components are the project's code, so change the files of the component's
+  folder `ui/<Name>/`: the `.vue` or `.astro` file, `<Name>.css` and the stories, reading tokens only. Keep the change small and inside
+  that folder. Record every deliberate deviation from the template's version in
   `docs/design-system/components.md` (set the row's status to `edited` and add a row to the `## Deviations` table) with the reason, so that the next `esoul-project-update` merge of that component is understood
   and a person can tell a deliberate edit from drift.
 - **Offer it back**: when the edit would help every project (a variant more than one design needs, a
   fix, a missing a11y behaviour), offer it to `eSoul-cz/app-templates` as a pull request of the change in the addon's files (an issue when the person prefers: `esoul-task-create`), with the design source and the story that shows it; the person decides whether and when. The project does not wait for the answer. The change reaches other projects as a
   template changelog entry; this project takes it through `esoul-project-update`, which merges it
   against the local edit, or the project declines it with a reason.
-- **Own component**: a Vue component or Astro component in the project's design-system folder, built
-  from layout classes and the components, once it meets the threshold above; its styles live in the
-  component's own CSS file, read tokens only, and sit in
-  the layer `frontend.md` › CSS architecture names. Export it from the entry, then set its map row
-  to `own`.
+- **Own component**: a folder `ui/<Name>/` in the project's design-system folder (`src/components/ui/<Name>/` in the Astro stacks),
+  built from layout classes and the components, once it meets the threshold above. The folder holds
+  everything of the component: `<Name>.astro` and/or `<Name>.vue` (a component with both forms has both
+  files in the one folder and both import the one `<Name>.css`), `<Name>.css`, the stories
+  (§4) and, for a widget, `<Name>.a11y.spec.ts`. No `<style>` block in it, Astro or Vue: the component
+  imports its CSS (`import './<Name>.css';` in the Astro frontmatter or the Vue `<script setup>`), and the lint
+  `design-system/no-style-block` is an error inside the design system. The CSS file is global CSS
+  scoped by name, as in the kit's `AppButton.css`: the layer order statement, then everything inside
+  `@layer components`, and every selector rooted at the component class `.app-<kebab-name>` (BEM-style
+  `__part` for parts, state and variants through `data-*` or ARIA attributes), so nothing leaks and
+  there is no `:global()`. The stylelint rule `design-system/component-scope` checks it (`@keyframes`,
+  `@font-face` and `@property` excepted; prefix keyframe names with the component name). Tokens only,
+  rem only; the layer is the one `frontend.md` › CSS architecture names. Export it from the entry
+  (`ui/index.ts`; a Vue island of an Astro stack also from `ui/vue.ts`), then set its map row to `own`.
 - **Interactive component**: a component with behaviour of its own (keyboard control, focus
   management, ARIA) that no widget of the design system or native element provides. `frontend.md` ›
   Project interactive components gives the order of choice (native element, then `reka-ui`, then
@@ -103,7 +112,9 @@ listed in the map.
 
 ## 4. Stories
 
-A story beside each own component for every variant and state (`*.stories.ts`); the template components
+A story beside each own component for every variant and state, in the component's folder, named after
+the component file so that the two forms do not collide: `<Name>.astro.stories.ts` (Astro) and
+`<Name>.vue.stories.ts` (Vue); a component with both forms has both files, with distinguishable Storybook titles. The template components
 come with their own stories, and a component edited in step 3 gets its story updated in the same
 commit. An interactive component also gets the keyboard and axe tests of `testing.md` ›
 Design-system tests (`*.a11y.spec.ts`, run with `test:a11y` locally, never in CI).

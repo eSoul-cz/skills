@@ -41,6 +41,11 @@ to the rule: read the section a branch names before you start it.
   [references/build.md](references/build.md) §2. Inside the design system a `style` attribute
   may set custom properties only; elsewhere there is no `style` attribute. Where the code and
   the design differ, the design wins ([references/drift-check.md](references/drift-check.md)).
+- A design-system component is one folder `ui/<Name>/` (in Astro stacks `src/components/ui/<Name>/`):
+  `<Name>.astro` and/or `<Name>.vue`, `<Name>.css`, `<Name>.astro.stories.ts` and/or
+  `<Name>.vue.stories.ts`. Its CSS is the file `<Name>.css`, modelled on the kit's `AppButton.css`
+  (everything in `@layer components`, every selector rooted at `.app-<name>`), imported by the component;
+  it has no `<style>` block and no `:global()` ([references/build.md](references/build.md) §3).
 - Keep the three documents of `docs/design-system/` true: `README.md` (how-to, from the addon),
   `tokens.md` (token inventory), `components.md` (component map). A later branch compares against
   them, so a change of tokens or components lands in them in the same commit.
