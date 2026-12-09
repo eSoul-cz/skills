@@ -68,7 +68,6 @@ Installed from their source, never copied into this repository: mattpocock's eng
 - Group `i18n` (named explicitly, or by `project init` for `package/i18n`): `Heroyt/lsr-skills`: `lsr-text-catalog`, `lsr-localization`
 - Group `vue` (named explicitly, or by `project init` for `package/inertia-vue`): `vuejs-ai/skills`: `vue-best-practices`, `vue-debug-guides`, `create-adaptable-composable`
 - Group `shadcn-vue` (also installed into a project by `project init` for `package/tailwind-shadcn` or when it has a `components.json`, if you can read the repository): `unovue/shadcn-vue`: `shadcn-vue`
-- Group `modern-web-guidance` (offered, not installed by default: `project init` lists it for `package/design-system`, `--optional` installs it): `GoogleChrome/modern-web-guidance` (`v1.0.4`) (optional): `modern-web-guidance`
 - Group `vue-options-api` (on request): `vuejs-ai/skills`: `vue-options-api-best-practices`
 - Group `laravel` (named explicitly, or by `project init` for `framework/laravel`): installed by Laravel Boost, not by the helper
 
@@ -78,7 +77,7 @@ Manifest of community skills eSoul found useful, split by tool, plus the optiona
 
 - Group `wordpress`: `sickn33/agentic-awesome-skills`: `wordpress`
 - Group `web`: `sickn33/agentic-awesome-skills`: `accessibility-compliance-accessibility-audit`; `AgriciDaniel/claude-seo`: `seo-schema`, `seo-technical`
-- Group `frontend`: `anthropics/skills`: `frontend-design`; `stareezy-1/frontend-architecture-skill`: `frontend-lighthouse`
+- Group `frontend`: `anthropics/skills`: `frontend-design`; `stareezy-1/frontend-architecture-skill`: `frontend-lighthouse`; `GoogleChrome/modern-web-guidance` (`v1.0.4`): `modern-web-guidance`
 - Group `data`: `sickn33/agentic-awesome-skills`: `sql-optimization-patterns`
 - Group `jenkins` (also installed into a project by `project init` when it has a `Jenkinsfile`, if you can read the repository): `eSoul-cz/jenkins-libraries` (private repository): `esoul-jenkins-libraries`
 - Group `matt-extra` (on request): `mattpocock/skills` (`v1.3.2`): 21 skills

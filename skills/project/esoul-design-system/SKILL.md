@@ -50,8 +50,8 @@ to the rule: read the section a branch names before you start it.
 - Keep the three documents of `docs/design-system/` true: `README.md` (how-to, from the addon),
   `tokens.md` (token inventory), `components.md` (component map). A later branch compares against
   them, so a change of tokens or components lands in them in the same commit.
-- Consult `modern-web-guidance` when it is installed (an opt-in third-party skill, offered by
-  `esoul-skills project init` to projects on this layer), for native elements and CSS features,
+- Consult `modern-web-guidance` when it is available (a third-party skill installed at user level, not
+  per project: `esoul-skills install upstream-picks:frontend`), for native elements and CSS features,
   before writing markup or CSS that a native element or a modern CSS feature could carry. Its advice
   yields to `frontend.md` › Browser support: the Baseline Widely rule wins over a newer feature it
   suggests that the project's polyfill loader does not cover.

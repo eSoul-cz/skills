@@ -46,26 +46,22 @@ test('the shadcn-vue skill is installed only for projects on the tailwind-shadcn
     assert.ok(!byFile(['Jenkinsfile', 'package.json']).includes('upstream-core:shadcn-vue'));
 });
 
-test('modern-web-guidance is offered to design-system projects, pinned, and never installed by default', () => {
-    const source = layerSources(manifest, 'upstream-core', { group: 'modern-web-guidance' })[0];
+test('modern-web-guidance is a pinned user-level pick, installed with the frontend group and never offered to a project', () => {
+    const source = layerSources(manifest, 'upstream-picks', { group: 'frontend' }).find((entry) => entry.skills.includes('modern-web-guidance'));
     assert.equal(source.repo, 'GoogleChrome/modern-web-guidance');
     assert.match(source.ref, /^v\d+\.\d+\.\d+$/, 'pinned to a release tag like the other third-party sources');
     assert.deepEqual(source.skills, ['modern-web-guidance']);
-    assert.equal(source.optional, true);
-    // Detected by the kit's layer only: the Tailwind addon and a project without a styling layer are not offered it.
-    assert.ok(groupsForGuidelineLayers(manifest, ['package/design-system']).includes('upstream-core:modern-web-guidance'));
-    for (const layers of [['package/tailwind-shadcn'], ['package/inertia-vue'], ['framework/astro']]) {
-        assert.ok(!groupsForGuidelineLayers(manifest, layers).includes('upstream-core:modern-web-guidance'), layers.join(', '));
+    assert.notEqual(source.optional, true, 'installed with its group, like the other user-level picks');
+    assert.equal(manifest.layers['upstream-core'].groups['modern-web-guidance'], undefined, 'not a project group');
+    // No project layer detects it: `project init` never offers it, whatever the project's styling layer.
+    for (const layers of [['package/design-system'], ['package/tailwind-shadcn'], ['package/inertia-vue'], ['framework/astro']]) {
+        assert.ok(!groupsForGuidelineLayers(manifest, layers).some((arg) => arg.includes('modern-web-guidance') || arg === 'upstream-picks:frontend'), layers.join(', '));
     }
-    const resolved = resolveSelection(manifest, ['upstream-core:modern-web-guidance'], { satisfied: new Set(), withRequires: true });
-    // Offered: the selector lists it unticked.
-    const group = selectionGroups(manifest, resolved, { scope: 'project' }).find((entry) => entry.group === 'modern-web-guidance');
-    assert.deepEqual(group.skills.map((skill) => [skill.name, skill.selected]), [['modern-web-guidance', false]]);
-    // Not installed by default: only `--optional` (or naming the skill) plans the install, at the pinned tag.
-    assert.deepEqual(planInstall(manifest, resolved, { scope: 'project' }), []);
-    const invocations = planInstall(manifest, resolved, { scope: 'project', withOptional: true });
-    assert.equal(invocations.length, 1);
-    assert.ok(invocations[0].args.includes(`${source.repo}@${source.ref}`));
+    const resolved = resolveSelection(manifest, ['upstream-picks:frontend'], { satisfied: new Set(), withRequires: true });
+    const group = selectionGroups(manifest, resolved, { scope: 'user' }).find((entry) => entry.group === 'frontend');
+    assert.deepEqual(group.skills.map((skill) => [skill.name, skill.selected]), [['frontend-design', true], ['frontend-lighthouse', true], ['modern-web-guidance', true]]);
+    const invocations = planInstall(manifest, resolved, { scope: 'user' });
+    assert.ok(invocations.some((invocation) => invocation.args.includes(`${source.repo}@${source.ref}`)));
 });
 
 test('the seven layers exist and upstream-core pins mattpocock/skills', () => {
@@ -152,7 +148,7 @@ test('upstream-picks lists only the reviewed picks and none of the dropped ones'
     assert.deepEqual(Object.keys(groups), ['wordpress', 'web', 'frontend', 'data', 'jenkins', 'matt-extra']);
     assert.deepEqual(skillsOf('wordpress'), ['wordpress']);
     assert.deepEqual(skillsOf('web'), ['accessibility-compliance-accessibility-audit', 'seo-schema', 'seo-technical']);
-    assert.deepEqual(skillsOf('frontend'), ['frontend-design', 'frontend-lighthouse']);
+    assert.deepEqual(skillsOf('frontend'), ['frontend-design', 'frontend-lighthouse', 'modern-web-guidance']);
     assert.deepEqual(skillsOf('data'), ['sql-optimization-patterns']);
     assert.deepEqual(skillsOf('jenkins'), ['esoul-jenkins-libraries']);
     const dropped = [

@@ -22,7 +22,7 @@ out with the classes of the foundation CSS, and it uses components where the des
 1. Import components from the design-system entry: `@/design-system` in Vue (Laravel and LSR), and
    `src/components/ui/index.ts` in Astro (`src/components/ui/vue.ts` for a Vue island). It re-exports each
    component from its folder and the project's own components, so a page never imports a component file or `reka-ui` directly.
-2. Take native elements first: ask `modern-web-guidance` when installed, otherwise the MDN
+2. Take native elements first: ask `modern-web-guidance` when it is available (user level), otherwise the MDN
    baseline status of the feature, before wrapping behaviour in script. A newer feature it suggests
    is taken only when `frontend.md` › Browser support allows it.
 3. Write the page's structure as semantic HTML and lay it out with the **layout primitives**, which
