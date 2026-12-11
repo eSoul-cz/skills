@@ -74,8 +74,9 @@ How to fill it:
    as literals of the components that use them (in the `## Deviations` table, with the component);
    the person decides otherwise.
 
-Done when every variable and every distinct raw value of the frames is a row or listed as merged
-into one, every token of `tokens.css` has a row, every change carries a reason, and the
+Done when every variable and every distinct raw value of the frames is a row, listed as merged
+into one, or (a value between the steps of a design without a spacing scale, step 6) a literal recorded in
+the `## Deviations` table; every token of `tokens.css` has a row, every change carries a reason, and the
 `Design read:` line names this run.
 
 ## 4. Write `tokens.css`
@@ -86,9 +87,10 @@ in place, in the order it already has (primitives, then semantic values that ref
 component tokens). Add the project's own tokens; remove no token that a component still reads.
 `frontend.md` › CSS architecture decides the layer and the order.
 
-Done when each inventory row has one declaration and each declaration one row (compare the two
-lists), every token the components read is still declared, and `stylelint` passes with
-`no-unknown-custom-properties`.
+Done when each inventory row has its declaration or declarations (one per theme axis: a token with a base
+value and another in `[data-density]` or `[data-theme]` has two, and each value matches the row's
+column for that axis) and each declaration belongs to one row (compare the two lists by token name), every
+token the components read is still declared, and `stylelint` passes with `no-unknown-custom-properties`.
 
 ## 5. Write the component map
 

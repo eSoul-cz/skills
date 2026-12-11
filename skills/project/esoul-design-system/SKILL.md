@@ -13,7 +13,8 @@ through the Pencil MCP, **writes** the tokens, edits the components, adds own co
 hand (and their stories when the project opts in), and a person **reviews**. Nothing is exported or synced; the design and the code meet only through the token
 inventory and the component map in `docs/design-system/`.
 
-The rules live in the guideline layer `package/design-system`, rendered into the project's
+The rules live in the guideline layer `package/design-system` (`esoul-cz/guidelines` 0.10.0 or later;
+ADR-0009, accepted 2026-12-11, decides it), rendered into the project's
 `docs/project_guidelines/`. This skill holds the order of work and what counts as done, and points
 to the rule: read the section a branch names before you start it.
 

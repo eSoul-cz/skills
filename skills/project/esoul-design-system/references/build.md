@@ -9,10 +9,10 @@ components and the project's own components are all project code.
 1. Name the frames to build (screen codes from the issue or plan) and read the guideline sections
    that `SKILL.md` lists for this branch.
 2. Open each frame's rows in `docs/design-system/components.md` and the frame's notes
-   ("Poznámka — …"). A frame whose elements lack rows goes back to
-   [read-the-design.md](read-the-design.md) §5 first.
+   ("Poznámka — …"). A frame whose component elements lack rows (layout and one-page structures need none)
+   goes back to [read-the-design.md](read-the-design.md) §5 first.
 
-Done when every element of every frame in the slice traces to a map row with a status.
+Done when every element of every frame in the slice traces to a map row with a status, to the layout classes or utilities (stacks, rows, grids, centred columns, sidebar splits, general styling of one element), or to a structure used by that one page only, as [read-the-design.md](read-the-design.md) §5 leaves them out of the map.
 
 ## 2. Write the page
 
@@ -135,15 +135,17 @@ cost a stories file per component to write and keep true, and a longer `storyboo
    distinguishable Storybook titles. Card-like stories lay their instances out with `inColumns()` from
    `ui/storyLayouts.ts`. A component that needs a list or `dl` wrapper, or icon components, to be shown
    gets a story-only `<Name>Example.astro` in its folder, used by the story and never exported from the
-   entry. On `no`: write no stories file for an own component.
+   entry. On `no`: write no stories file for an own component, except the stories that an own interactive
+   widget's `<Name>.a11y.spec.ts` loads (step 4).
 4. An own interactive widget keeps its `<Name>.a11y.spec.ts` (keyboard test and axe scan, `testing.md` ›
    Design-system tests; run with `test:a11y` locally, never in CI) whatever the answer: it is a test, not
-   a story. The spec drives the built Storybook, so a widget keeps the story states its spec loads and
-   the hand-over names them.
+   a story. The spec drives the built Storybook, so under `no` the widget keeps a stories file with just
+   the states its spec loads (closed, open, disabled, invalid, …), and the hand-over names them.
 
 Done when the answer is recorded under the map, `storybook:build` succeeds, every edited template
-component variant has its story, every own component variant has a story when the answer is `yes` and
-no own stories file exists when it is `no`, and every interactive component has its keyboard and axe tests.
+component variant has its story, every own component variant has a story when the answer is `yes`, no
+own stories file exists when it is `no` except the states an own interactive widget's spec loads, and
+every interactive component has its keyboard and axe tests.
 
 ## 5. Check
 

@@ -22,7 +22,7 @@ Done when the entry is chosen and named to the person with the state that led to
 
 ## A. New project
 
-1. The record lists `design-system`; `esoul-guidelines.json` lists `package/design-system` and
+1. The record lists `design-system`; `esoul-guidelines.json` lists `package/design-system` (guidelines 0.10.0 or later) and
    `docs/project_guidelines/` is rendered from it (`esoul-guidelines check` exits 0); `docs/design-system/`
    holds `README.md`, `tokens.md` and `components.md`.
 2. The addon's files are in the project: the foundation CSS (`<css-root>/design-system/`: `layers.css`, `reset.css`, `base.css`, `layout.css`, `utilities.css`) and the token file `tokens.css`; the components, one folder per component (`<js-root>/design-system/ui/<Name>/` with `<Name>.vue` and/or `<Name>.astro`, `<Name>.css`, `<Name>.vue.stories.ts` and/or `<Name>.astro.stories.ts` and, for widgets, `<Name>.a11y.spec.ts`; in the Astro stacks the same folders in `src/components/ui/<Name>/`, the Vue components among them, with `src/components/ui/vue.ts` as the entry of the Vue islands); the design-system entry (`index.ts`); `polyfills.ts`; the local lint modules (`design-system/lint/`: ESLint plugin and config, stylelint preset with the rule `design-system/component-scope`), `stylelint.config.mjs` and `playwright.a11y.config.ts` (paths also in `tools.md` › Design system and `docs/design-system/README.md`). Check that no component of `ui/` carries a `<style>` block and that `package.json` has `reka-ui`, `@floating-ui/dom`, the polyfill packages, `stylelint-declaration-strict-value`, `@playwright/test`, `@axe-core/playwright` and the scripts `storybook`, `storybook:build`, `stylelint` and `test:a11y`. The components are project code,

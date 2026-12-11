@@ -37,6 +37,11 @@ Set what the design says now against `docs/design-system/tokens.md` and the comp
 - **Frames**: the elements of each changed frame against the map; an element without a row is a
   finding, unless it is layout (stacks, rows, grids: layout classes, [read-the-design.md](read-the-design.md) §5)
   or a structure of that one page.
+- **Pages against their frames**: each built page of a changed frame, its layout against the frame: the
+  layout classes and `data-*` it uses (`data-columns`, `data-gap`, `app-sidebar`, …) against the frame's
+  auto-layout direction, gap, wrapping and column counts at 390 and 1440 px. A page whose layout differs
+  from the frame is drift even when the frame and the map did not change (a column count edited in the
+  code); it is fixed towards the design in the page's markup.
 - **Code against the design**: the token values and the look of the components against what the
   Pencil read shows now. A difference is drift, and it is fixed towards the design, not by changing
   the design to the code; the person confirms each fix in the review, and the inventory records it
