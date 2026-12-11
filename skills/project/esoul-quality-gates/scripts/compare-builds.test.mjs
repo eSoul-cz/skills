@@ -149,8 +149,10 @@ test('parseJsImports follows static imports and re-exports only, never text insi
         'export * as j from "./ns.js";',
         'export const k = 1; export default function () {}',
         'const m = import.meta.url; await import("./dyn.js");',
+        'import "./ch\\u0075nk.js";',
+        'if (ready) /import g from "\\/ifrx.js"/.test(s);',
     ].join('\n');
-    assert.deepEqual(parseJsImports(tricky).sort(), ['./named.js', './ns.js', './reexport.js']);
+    assert.deepEqual(parseJsImports(tricky).sort(), ['./chunk.js', './named.js', './ns.js', './reexport.js']);
 });
 
 test('analyzeHtml reads the first <base href>, which relative references resolve against', () => {
@@ -234,6 +236,12 @@ test('analyzePage resolves references against <base href>, follows a redirect to
     assert.deepEqual(page.missing, []);
 });
 
+test('analyzePage falls back to the document URL for a <base href> that is no URL', async () => {
+    const files = { '/p': '<html><head><base href="https://["><link rel="stylesheet" href="a.css"></head></html>', '/a.css': 'a{}' };
+    const page = await analyzePage('https://site.test/p', { fetcher: fakeSite(files) });
+    assert.deepEqual(page.files.map((f) => f.url), ['/a.css']);
+});
+
 test('analyzePage reports an HTTP error instead of a page', async () => {
     const page = await analyzePage('https://site.test/missing', { fetcher: fakeSite({}) });
     assert.equal(page.error, 'HTTP 404');
@@ -293,7 +301,7 @@ test('the static server resolves pages, redirects directories and answers identi
     const body = 'hello '.repeat(500);
     const outside = join(root, '..', `${basename(root)}-secret`);
     writeFileSync(outside, 'TOP SECRET');
-    writeTree(root, { 'index.html': body, 'about/index.html': 'about', 'x.html': 'x', 'a.css': 'b{}', 'img.png': 'PNG', 'guide.htm': 'guide', 'docs/index.htm': 'docs' });
+    writeTree(root, { 'index.html': body, 'about/index.html': 'about', 'x.html': 'x', 'a.css': 'b{}', 'img.png': 'PNG', 'guide.htm': 'guide', 'docs/index.htm': 'docs', 'api.html': 'api page', 'api/app.css': 'c{}' });
     symlinkSync(outside, join(root, 'leak.txt'));
     symlinkSync(join(root, 'x.html'), join(root, 'alias.html'));
     const plain = await startStaticServer(root);
@@ -315,6 +323,9 @@ test('the static server resolves pages, redirects directories and answers identi
         // .htm pages answer at the path discoverPages lists for them.
         assert.equal(await (await hit(plain.origin, '/guide')).text(), 'guide');
         assert.equal(await (await hit(plain.origin, '/docs/')).text(), 'docs');
+        // A directory with only assets in it does not hide the page of the same name; with an index it still redirects.
+        assert.equal(await (await hit(plain.origin, '/api')).text(), 'api page');
+        assert.equal((await hit(plain.origin, '/api/')).status, 404);
         assert.match((await hit(plain.origin, '/a.css')).headers.get('content-type'), /^text\/css/);
         const raw = await httpFetcher(`${plain.origin}/`);
         assert.equal(raw.body.length, body.length);
@@ -417,6 +428,13 @@ test('differing measurement conditions take the verdict from the runtime rows an
     const tables = [{ rows: [{ id: 'rt.styleLayout.ms', verdict: 'worse' }, { id: 'lh.mobile.performance', verdict: 'better' }, { id: 'html.raw', verdict: 'better' }] }];
     muteRuntimeRows(tables, differing);
     assert.deepEqual(tables[0].rows.map((r) => r.verdict), ['n/a', 'better', 'better']);
+    // A difference in the desktop throttling alone leaves the mobile verdicts.
+    const throttled = (text) => ({ measured: { environment: { throttling: { mobile: 'simulate, 4x', desktop: text } } } });
+    const desktopOnly = differingConditions(throttled('x'), throttled('y'));
+    assert.deepEqual(desktopOnly.map((d) => d.scopes), [['lh.desktop']]);
+    const lhTables = [{ rows: [{ id: 'lh.mobile.performance', verdict: 'better' }, { id: 'lh.desktop.performance', verdict: 'better' }] }];
+    muteRuntimeRows(lhTables, desktopOnly);
+    assert.deepEqual(lhTables[0].rows.map((r) => r.verdict), ['better', 'n/a']);
 });
 
 test('compareCategories computes the deltas, drops empty rows and biggestDeltas ranks by relative change', () => {

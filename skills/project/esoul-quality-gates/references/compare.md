@@ -36,9 +36,9 @@ node "$CB" --a http://127.0.0.1:8101 --b http://127.0.0.1:8102 --urls pages.txt
 
 | Option | Meaning |
 |---|---|
-| `--a`, `--b` | A build directory, a URL, or a saved `report.json` (below). |
+| `--a`, `--b` | A build directory, a URL, or a saved `report.json` (below). Two build directories must be two directories: the same one, or one inside the other, is refused (a build of B would overwrite what A is measured from). |
 | `--label-a`, `--label-b` | Names in the report (default: the directory name or the host). |
-| `--urls file` | One URL or path per line, as in the case-study `urls.txt`; one file lists the pages of both sides, and an entry names a page by its path and query read against each side's own base (an absolute URL of another origin is reduced to its path, so both sides never measure the same server). `/docs` and `/docs/` are one page, measured once. Without it a directory contributes every `.html` and `.htm` file except 404 pages, a URL its own page. |
+| `--urls file` | One URL or path per line, as in the case-study `urls.txt`; one file lists the pages of both sides, and an entry names a page by its path and query read against each side's own base (the origin of an absolute URL is replaced by the side's own, so both sides never measure the same server). In a build directory `/docs` and `/docs/` are one page, measured once; for a URL side the server may answer them differently, so both are measured under their exact paths. Without it a directory contributes every `.html` and `.htm` file except 404 pages, a URL its own page. |
 | `--runs N` | Lighthouse runs per page and form factor (default 5; the median is reported with the range of the runs). `0` skips Lighthouse. |
 | `--form mobile,desktop` | Form factors (default both). Mobile is Lighthouse's default emulation with simulated Slow 4G and 4x CPU; desktop is its desktop preset. |
 | `--serve-encoding br\|gzip\|identity` | How the built-in server answers Lighthouse (default `br`, as production serves). The static sizes do not depend on it. |

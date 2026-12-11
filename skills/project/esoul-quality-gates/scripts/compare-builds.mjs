@@ -346,8 +346,8 @@ export function analyzeHtml(html) {
         } else if (name === 'astro-island') {
             ref('js', attrs['component-url']);
             ref('js', attrs['renderer-url']);
-        } else if (name === 'base' && out.base === null && attrs.href) {
-            out.base = attrs.href;
+        } else if (name === 'base' && out.base === null && 'href' in attrs) {
+            out.base = attrs.href; // the first <base> with an href decides, a value that is no URL included
         }
 
         const selfClosed = raw.trimEnd().endsWith('/');
@@ -411,20 +411,48 @@ export function parseJsImports(code) {
 }
 
 const REGEX_AFTER_WORD = new Set(['return', 'typeof', 'case', 'do', 'else', 'in', 'of', 'new', 'delete', 'void', 'throw', 'yield', 'await', 'instanceof']);
+const HEADER_WORDS = new Set(['if', 'while', 'for', 'with']);
+const JS_ESCAPES = { n: '\n', t: '\t', r: '\r', b: '\b', f: '\f', v: '\v', 0: '\0' };
 
 /** Tokens of JavaScript source for the import scan: words, string literals (value without quotes) and punctuation; comments, template literals and regular expression literals are skipped, so text inside them is never read as code. */
 function jsTokens(code) {
     const tokens = [];
     const n = code.length;
     let i = 0;
+    const parens = [];
+    // The character(s) an escape stands for, as ECMAScript reads it: \n, \xHH, \uHHHH, \u{H...}, a line continuation, any other \c as c.
+    const readEscape = () => {
+        const c = code[i + 1];
+        if (c === 'u') {
+            const braced = /^\{([0-9a-fA-F]+)\}/.exec(code.slice(i + 2, i + 12));
+            if (braced && parseInt(braced[1], 16) <= 0x10ffff) {
+                i += 2 + braced[0].length;
+                return String.fromCodePoint(parseInt(braced[1], 16));
+            }
+            const hex = code.slice(i + 2, i + 6);
+            if (/^[0-9a-fA-F]{4}$/.test(hex)) {
+                i += 6;
+                return String.fromCharCode(parseInt(hex, 16));
+            }
+        } else if (c === 'x') {
+            const hex = code.slice(i + 2, i + 4);
+            if (/^[0-9a-fA-F]{2}$/.test(hex)) {
+                i += 4;
+                return String.fromCharCode(parseInt(hex, 16));
+            }
+        } else if (c === '\r' || c === '\n') {
+            i += c === '\r' && code[i + 2] === '\n' ? 3 : 2;
+            return '';
+        }
+        i += 2;
+        return JS_ESCAPES[c] ?? c ?? '';
+    };
     const readString = (quote) => {
         let value = '';
         i++;
         while (i < n && code[i] !== quote && code[i] !== '\n') {
-            if (code[i] === '\\') {
-                value += code[i + 1] ?? '';
-                i += 2;
-            } else value += code[i++];
+            if (code[i] === '\\') value += readEscape();
+            else value += code[i++];
         }
         i++;
         return value;
@@ -470,7 +498,7 @@ function jsTokens(code) {
             i = j;
         } else {
             const prev = tokens.at(-1);
-            const regexStart = c === '/' && (!prev || (prev.type === 'punct' && ![')', ']', '}'].includes(prev.value)) || (prev.type === 'word' && REGEX_AFTER_WORD.has(prev.value)));
+            const regexStart = c === '/' && (!prev || (prev.type === 'punct' && (prev.header || ![')', ']', '}'].includes(prev.value))) || (prev.type === 'word' && REGEX_AFTER_WORD.has(prev.value)));
             if (regexStart) {
                 i++;
                 for (let inClass = false; i < n && code[i] !== '\n' && (inClass || code[i] !== '/'); i++) {
@@ -482,7 +510,9 @@ function jsTokens(code) {
                 while (i < n && /[a-z]/i.test(code[i])) i++;
                 tokens.push({ type: 'other' });
             } else {
-                tokens.push({ type: 'punct', value: c });
+                if (c === '(') parens.push(prev?.type === 'word' && HEADER_WORDS.has(prev.value));
+                // a `)` that closes the head of if, while, for or with ends a statement head: a `/` after it starts a regular expression
+                tokens.push({ type: 'punct', value: c, ...(c === ')' ? { header: parens.pop() === true } : {}) });
                 i++;
             }
         }
@@ -511,8 +541,14 @@ export async function analyzePage(pageUrl, { fetcher, cache = new Map(), css: pa
     const missing = [];
     const sheetStats = new Map();
     const external = new Set();
-    // Relative references resolve against the document's first <base href>, which also governs the links of inline CSS.
-    const documentBase = doc.base ? new URL(doc.base, finalUrl).href : finalUrl;
+    // Relative references resolve against the document's first <base href>, which also governs the links of inline CSS; a base that is no URL falls back to the document URL, as a browser does.
+    const documentBase = (() => {
+        try {
+            return doc.base === null ? finalUrl : new URL(doc.base, finalUrl).href;
+        } catch {
+            return finalUrl;
+        }
+    })();
     const queue = doc.refs.map((r) => ({ ...r, base: documentBase }));
     for (const style of doc.inlineStyles) for (const [type, key] of [['css', 'imports'], ['fonts', 'fonts'], ['images', 'images']]) for (const u of analyzeCss(style)[key]) queue.push({ type, url: u, base: documentBase });
 
@@ -790,9 +826,10 @@ export async function startStaticServer(root, { encoding = 'identity' } = {}) {
         if (target !== base && !target.startsWith(base + sep)) return null;
         if (isFile(target)) return { path: target };
         if (isDirectory(target)) {
-            if (!pathname.endsWith('/')) return { redirect: `${pathname}/` };
             const index = indexOf(target);
-            return index ? { path: index } : null;
+            if (index) return pathname.endsWith('/') ? { path: index } : { redirect: `${pathname}/` };
+            if (pathname.endsWith('/')) return null;
+            // a directory without an index (only assets in it) does not hide a page of the same name: docs.html beside docs/app.css
         }
         const page = [`${target}.html`, `${target}.htm`].find(isFile);
         return page ? { path: page } : null;
@@ -1082,7 +1119,7 @@ export function conditionsOf(side) {
         ['trace resize', m.settings?.trace?.resize, ['rt']],
         ['Chrome', m.environment?.chrome, ['lh', 'rt']],
         ['machine', m.environment?.machine, ['lh', 'rt']],
-        ...Object.entries(m.environment?.throttling ?? {}).map(([form, text]) => [`Lighthouse ${form} throttling`, text, ['lh']]),
+        ...Object.entries(m.environment?.throttling ?? {}).map(([form, text]) => [`Lighthouse ${form} throttling`, text, [`lh.${form}`]]),
     ];
     return list.filter(([, value]) => value !== undefined && value !== null).map(([name, value, scopes]) => ({ name, value: String(value), scopes }));
 }
@@ -1112,7 +1149,7 @@ const describeSide = (name, s) => {
 };
 
 /** Ids of the CSS complexity rows: page, site and directory level. */
-const CSS_ROW_PREFIXES = ['cssx.', 'site.css', 'dir.css.'];
+const CSS_ROW_PREFIXES = ['cssx.', 'site.cssRules', 'site.cssSelectors', 'site.cssDeclarations', 'site.cssSpecMax', 'dir.css.rules', 'dir.css.selectors', 'dir.css.declarations', 'dir.css.specMax'];
 
 /** The whole report.md from the report object built by `buildReport`. */
 export function renderMarkdown(report) {
@@ -1319,17 +1356,33 @@ async function prepareSide(name, target, o) {
     }
     const urlsFile = typeof o.urls === 'string' ? readFileSync(o.urls, 'utf8') : null;
     // The list is shared by both sides, so an entry names a page by its path and query, read against each side's own base (an absolute URL included).
-    if (urlsFile) side.pages = parseUrlsFile(urlsFile, side.origin).map((e) => ({ url: new URL(new URL(e.url).pathname + new URL(e.url).search, side.origin).href }));
+    const onSide = (url) => {
+        // Only the path and query of an entry count; the origin is this side's own (a path that starts with `//` stays a path).
+        const entry = new URL(url);
+        const page = new URL(side.origin);
+        page.pathname = entry.pathname;
+        page.search = entry.search;
+        return page.href;
+    };
+    if (urlsFile) side.pages = parseUrlsFile(urlsFile, side.origin).map((e) => ({ url: onSide(e.url) }));
     else if (side.kind === 'dir') side.pages = discoverPages(side.dir).map((p) => ({ url: new URL(p, side.origin).href }));
     else side.pages = [{ url: new URL(target).href }];
     side.pages = side.pages.map((p) => ({ ...p, key: pageKey(p.url) }));
-    // `/docs` and `/docs/` are one page: it is measured once, so two pages of A never pair with the same page of B.
-    const seenKeys = new Set();
-    side.pages = side.pages.filter((p) => {
-        if (!seenKeys.has(p.key)) return seenKeys.add(p.key);
-        side.warnings.push(`${new URL(p.url).pathname} is the same page as ${p.key} (trailing slash): measured once.`);
-        return false;
-    });
+    const exact = (p) => new URL(p.url).pathname + new URL(p.url).search;
+    const counts = new Map();
+    for (const p of side.pages) counts.set(p.key, (counts.get(p.key) ?? 0) + 1);
+    if (side.kind === 'dir') {
+        // In a build directory `/docs` and `/docs/` are one page (the server redirects one to the other): it is measured once, so two pages of A never pair with the same page of B.
+        const seenKeys = new Set();
+        side.pages = side.pages.filter((p) => {
+            if (!seenKeys.has(p.key)) return seenKeys.add(p.key);
+            side.warnings.push(`${exact(p)} is the same page as ${p.key} (trailing slash): measured once.`);
+            return false;
+        });
+    } else {
+        // A server may answer `/docs` and `/docs/` differently: both are measured, each under its exact path.
+        side.pages = side.pages.map((p) => (counts.get(p.key) > 1 ? { ...p, key: exact(p) } : p));
+    }
     // The URL file is shared by both sides: a path the directory does not hold is not a page of this build.
     if (side.kind === 'dir' && urlsFile) side.pages = side.pages.filter((p) => localPageExists(side.dir, new URL(p.url).pathname));
     return { name, live: side };
@@ -1538,7 +1591,11 @@ async function run(o) {
     if (o.interact === true) die('--interact needs a script file (default export: async ({ page, url }) => {}).');
     if (o.interact && o['no-interact']) die('--interact and --no-interact exclude each other.');
     if (trace && !(hasChrome() && (await loadPlaywright()))) die(`Playwright or Chrome is missing: run with --check. ${INSTALL_PLAYWRIGHT}`);
-    const interact = o['no-interact'] ? false : typeof o.interact === 'string' ? await loadInteractScript(o.interact) : null;
+    // The script is loaded only when a live side is traced: comparing two saved reports does not need a script that may be gone.
+    const interact = !trace || o['no-interact'] ? false : typeof o.interact === 'string' ? await loadInteractScript(o.interact) : null;
+    // Two build directories that are one, or nest, are not two builds: a build of B would overwrite what A is measured from.
+    const dirs = ['a', 'b'].filter((name) => typeof o[name] === 'string' && !isUrl(o[name]) && !REPORT_REF.test(o[name])).map((name) => resolve(o[name]));
+    if (dirs.length === 2 && (dirs[0] === dirs[1] || dirs[0].startsWith(dirs[1] + sep) || dirs[1].startsWith(dirs[0] + sep))) die(`--a and --b name the same directory, or one inside the other (${dirs[0]}, ${dirs[1]}): build each side into a directory of its own.`);
     const out = resolve(typeof o.out === 'string' ? o.out : 'compare-builds-report');
 
     const sides = [];
