@@ -30,7 +30,7 @@
 import { createHash } from 'node:crypto';
 import { spawnSync } from 'node:child_process';
 import { createServer } from 'node:http';
-import { existsSync, mkdirSync, readFileSync, readdirSync, statSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, readdirSync, realpathSync, statSync, writeFileSync } from 'node:fs';
 import { arch, cpus, platform, release, totalmem } from 'node:os';
 import { basename, extname, join, relative, resolve, sep } from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -303,7 +303,7 @@ function firstSrcset(value) {
  * inlineScripts: [text], refs: [{ type: css | js | fonts | images, url }] }.
  */
 export function analyzeHtml(html) {
-    const out = { elements: 0, maxDepth: 0, classAttrs: 0, classChars: 0, classNames: new Set(), styleAttrs: 0, inlineStyles: [], inlineScripts: [], refs: [] };
+    const out = { elements: 0, maxDepth: 0, classAttrs: 0, classChars: 0, classNames: new Set(), styleAttrs: 0, inlineStyles: [], inlineScripts: [], refs: [], base: null };
     const stack = [];
     const ref = (type, url) => {
         if (url && !/^(data|javascript|mailto|tel|blob|about):/i.test(url.trim()) && !url.trim().startsWith('#')) out.refs.push({ type, url: url.trim() });
@@ -346,6 +346,8 @@ export function analyzeHtml(html) {
         } else if (name === 'astro-island') {
             ref('js', attrs['component-url']);
             ref('js', attrs['renderer-url']);
+        } else if (name === 'base' && out.base === null && attrs.href) {
+            out.base = attrs.href;
         }
 
         const selfClosed = raw.trimEnd().endsWith('/');
@@ -381,9 +383,111 @@ export function analyzeCss(css) {
 
 /** Relative static imports of an ES module (import/export ... from "./x.js"); dynamic import() is lazy and left out. */
 export function parseJsImports(code) {
+    const t = jsTokens(code);
+    const punct = (k, value) => t[k]?.type === 'punct' && t[k].value === value;
     const out = [];
-    for (const m of code.matchAll(/\b(?:import|export)\s*(?:[\w$*{}\s,]*?\bfrom\s*)?["']([^"'\n]+)["']/g)) if (/^[./]/.test(m[1])) out.push(m[1]);
-    return out;
+    for (let k = 0; k < t.length; k++) {
+        const word = t[k];
+        if (word.type !== 'word' || (word.value !== 'import' && word.value !== 'export') || punct(k - 1, '.')) continue;
+        let j = k + 1;
+        if (word.value === 'import') {
+            if (punct(j, '(') || punct(j, '.')) continue; // import() is lazy, import.meta is no import
+            if (t[j]?.type === 'str') {
+                out.push(t[j].value); // import "./side-effect.js"
+                continue;
+            }
+        } else if (!punct(j, '{') && !punct(j, '*')) continue; // export const ..., export default ...
+        // <bindings> from "<specifier>": the bindings hold no string, so read up to `from` outside the braces
+        for (let depth = 0; j < t.length; j++) {
+            if (punct(j, '{')) depth++;
+            else if (punct(j, '}')) depth--;
+            else if (depth === 0 && t[j].type === 'word' && t[j].value === 'from') {
+                if (t[j + 1]?.type === 'str') out.push(t[j + 1].value);
+                break;
+            } else if (punct(j, ';') || t[j].type === 'str' || (depth === 0 && t[j].type === 'word' && /^(?:const|let|var|function|class|import|export)$/.test(t[j].value))) break;
+        }
+    }
+    return out.filter((u) => /^[./]/.test(u));
+}
+
+const REGEX_AFTER_WORD = new Set(['return', 'typeof', 'case', 'do', 'else', 'in', 'of', 'new', 'delete', 'void', 'throw', 'yield', 'await', 'instanceof']);
+
+/** Tokens of JavaScript source for the import scan: words, string literals (value without quotes) and punctuation; comments, template literals and regular expression literals are skipped, so text inside them is never read as code. */
+function jsTokens(code) {
+    const tokens = [];
+    const n = code.length;
+    let i = 0;
+    const readString = (quote) => {
+        let value = '';
+        i++;
+        while (i < n && code[i] !== quote && code[i] !== '\n') {
+            if (code[i] === '\\') {
+                value += code[i + 1] ?? '';
+                i += 2;
+            } else value += code[i++];
+        }
+        i++;
+        return value;
+    };
+    const skipTemplate = () => {
+        i++;
+        while (i < n && code[i] !== '`') {
+            if (code[i] === '\\') i += 2;
+            else if (code[i] === '$' && code[i + 1] === '{') {
+                i += 2;
+                for (let depth = 1; i < n && depth > 0; ) {
+                    const c = code[i];
+                    if (c === '`') skipTemplate();
+                    else if (c === '"' || c === "'") readString(c);
+                    else {
+                        if (c === '{') depth++;
+                        else if (c === '}') depth--;
+                        i++;
+                    }
+                }
+            } else i++;
+        }
+        i++;
+    };
+    while (i < n) {
+        const c = code[i];
+        if (/\s/.test(c)) {
+            i++;
+        } else if (c === '/' && code[i + 1] === '/') {
+            while (i < n && code[i] !== '\n') i++;
+        } else if (c === '/' && code[i + 1] === '*') {
+            const end = code.indexOf('*/', i + 2);
+            i = end < 0 ? n : end + 2;
+        } else if (c === '"' || c === "'") {
+            tokens.push({ type: 'str', value: readString(c) });
+        } else if (c === '`') {
+            skipTemplate();
+            tokens.push({ type: 'other' });
+        } else if (/[\w$]/.test(c)) {
+            let j = i;
+            while (j < n && /[\w$]/.test(code[j])) j++;
+            tokens.push({ type: 'word', value: code.slice(i, j) });
+            i = j;
+        } else {
+            const prev = tokens.at(-1);
+            const regexStart = c === '/' && (!prev || (prev.type === 'punct' && ![')', ']', '}'].includes(prev.value)) || (prev.type === 'word' && REGEX_AFTER_WORD.has(prev.value)));
+            if (regexStart) {
+                i++;
+                for (let inClass = false; i < n && code[i] !== '\n' && (inClass || code[i] !== '/'); i++) {
+                    if (code[i] === '\\') i++;
+                    else if (code[i] === '[') inClass = true;
+                    else if (code[i] === ']') inClass = false;
+                }
+                i++;
+                while (i < n && /[a-z]/i.test(code[i])) i++;
+                tokens.push({ type: 'other' });
+            } else {
+                tokens.push({ type: 'punct', value: c });
+                i++;
+            }
+        }
+    }
+    return tokens;
 }
 
 const utf8Length = (list) => list.reduce((s, t) => s + Buffer.byteLength(t), 0);
@@ -407,8 +511,10 @@ export async function analyzePage(pageUrl, { fetcher, cache = new Map(), css: pa
     const missing = [];
     const sheetStats = new Map();
     const external = new Set();
-    const queue = doc.refs.map((r) => ({ ...r, base: finalUrl }));
-    for (const style of doc.inlineStyles) for (const [type, key] of [['css', 'imports'], ['fonts', 'fonts'], ['images', 'images']]) for (const u of analyzeCss(style)[key]) queue.push({ type, url: u, base: finalUrl });
+    // Relative references resolve against the document's first <base href>, which also governs the links of inline CSS.
+    const documentBase = doc.base ? new URL(doc.base, finalUrl).href : finalUrl;
+    const queue = doc.refs.map((r) => ({ ...r, base: documentBase }));
+    for (const style of doc.inlineStyles) for (const [type, key] of [['css', 'imports'], ['fonts', 'fonts'], ['images', 'images']]) for (const u of analyzeCss(style)[key]) queue.push({ type, url: u, base: documentBase });
 
     const load = (url, type) => {
         if (!cache.has(url)) {
@@ -417,8 +523,10 @@ export async function analyzePage(pageUrl, { fetcher, cache = new Map(), css: pa
                 (async () => {
                     const res = await fetcher(url);
                     if (res.status >= 400) return { status: res.status };
+                    const finalUrl = res.finalUrl ?? url;
+                    if (new URL(finalUrl).origin !== new URL(url).origin) return { status: res.status, redirectedTo: finalUrl };
                     const compressible = isTextPath(url) || type === 'css' || type === 'js';
-                    const asset = { status: res.status, sizes: sizesOf(res.body, compressible), children: [] };
+                    const asset = { status: res.status, finalUrl, sizes: sizesOf(res.body, compressible), children: [] };
                     if (type === 'css') {
                         const text = res.body.toString('utf8');
                         const refs = analyzeCss(text);
@@ -455,9 +563,15 @@ export async function analyzePage(pageUrl, { fetcher, cache = new Map(), css: pa
             files.set(url.href, null);
             continue;
         }
+        if (asset.redirectedTo) {
+            // A same-origin link that redirects to another origin is an external reference, as a direct link to it is.
+            external.add(asset.redirectedTo);
+            files.set(url.href, null);
+            continue;
+        }
         files.set(url.href, { url: url.pathname + url.search, type: item.type, ...asset.sizes, ...(asset.stats ? { rules: asset.stats.rules } : {}) });
         if (asset.stats) sheetStats.set(url.href, asset.stats);
-        for (const child of asset.children) queue.push({ ...child, base: url.href });
+        for (const child of asset.children) queue.push({ ...child, base: asset.finalUrl ?? url.href });
     }
 
     const list = [...files.values()].filter(Boolean);
@@ -501,7 +615,8 @@ export async function analyzePage(pageUrl, { fetcher, cache = new Map(), css: pa
     };
     const inlineStats = parser ? doc.inlineStyles.map((text) => analyzeStylesheet(text, parser)) : [];
     if (parser) Object.assign(metrics, cssMetrics(mergeStats([...sheetStats.values(), ...inlineStats])));
-    const page = { url: pageUrl, status: response.status, html: htmlSizes, files: list, missing, external: [...external], metrics };
+    const cssErrors = [...sheetStats].filter(([, s]) => s.errors > 0).map(([u]) => new URL(u).pathname).concat(inlineStats.filter((s) => s.errors > 0).map(() => '<style>'));
+    const page = { url: pageUrl, status: response.status, html: htmlSizes, files: list, missing, external: [...external], metrics, ...(cssErrors.length ? { cssErrors } : {}) };
     Object.defineProperty(page, 'classNames', { value: doc.classNames, enumerable: false });
     Object.defineProperty(page, 'cssSheets', { value: [...sheetStats, ...inlineStats.map((s, i) => [`inline:${createHash('sha1').update(doc.inlineStyles[i]).digest('hex')}`, s])], enumerable: false });
     return page;
@@ -652,21 +767,35 @@ const MIME = {
  */
 export async function startStaticServer(root, { encoding = 'identity' } = {}) {
     const base = resolve(root);
+    const realBase = realpathSync(base);
     const compressed = new Map();
     const encode = (path, buffer) => {
         if (!compressed.has(path)) compressed.set(path, encoding === 'br' ? brotliBytes(buffer) : gzipBytes(buffer));
         return compressed.get(path);
     };
+    // A path counts only when its real target (symlinks followed) lies inside the build directory, direct files and fallbacks alike.
+    const inside = (p) => {
+        try {
+            const real = realpathSync(p);
+            return real === realBase || real.startsWith(realBase + sep);
+        } catch {
+            return false;
+        }
+    };
+    const isFile = (p) => existsSync(p) && inside(p) && statSync(p).isFile();
+    const isDirectory = (p) => existsSync(p) && inside(p) && statSync(p).isDirectory();
+    const indexOf = (dir) => ['index.html', 'index.htm'].map((name) => join(dir, name)).find(isFile);
     const locate = (pathname) => {
         const target = resolve(base, `.${decodeURIComponent(pathname)}`);
         if (target !== base && !target.startsWith(base + sep)) return null;
-        const isFile = (p) => existsSync(p) && statSync(p).isFile();
         if (isFile(target)) return { path: target };
-        if (existsSync(target) && statSync(target).isDirectory()) {
+        if (isDirectory(target)) {
             if (!pathname.endsWith('/')) return { redirect: `${pathname}/` };
-            return isFile(join(target, 'index.html')) ? { path: join(target, 'index.html') } : null;
+            const index = indexOf(target);
+            return index ? { path: index } : null;
         }
-        return isFile(`${target}.html`) ? { path: `${target}.html` } : null;
+        const page = [`${target}.html`, `${target}.htm`].find(isFile);
+        return page ? { path: page } : null;
     };
     const server = createServer((req, res) => {
         try {
@@ -784,7 +913,7 @@ export function pairPages(pagesA, pagesB) {
     const usedB = new Set();
     for (const a of pagesA) {
         const b = byKeyB.get(a.key);
-        if (b) {
+        if (b && !usedB.has(b.key)) {
             matched.push({ key: a.key, a, b });
             usedB.add(b.key);
         }
@@ -813,14 +942,46 @@ export function meanMetrics(bags) {
  * The range of a mean per page over runs: per metric id, the mean over the pages of the lowest and the highest run of each page
  * ({ median, min, max, values: [min, max] }); metrics a page measured in one run only have none.
  */
+function meanSpread(pages, id) {
+    // The same pages as the mean row: every page the mean covers has to have runs to range over, else there is no honest range.
+    const sampled = pages.filter((p) => (p.metrics ? Number.isFinite(p.metrics[id]) : Boolean(p.spread?.[id])));
+    const list = sampled.map((p) => p.spread?.[id]);
+    if (list.length === 0 || list.some((s) => !s || s.values.length < 2)) return null;
+    const min = mean(list.map((s) => s.min));
+    const max = mean(list.map((s) => s.max));
+    return { median: mean(list.map((s) => s.median)), min, max, values: [min, max] };
+}
+
 export function meanSpreads(pages) {
     const out = {};
     for (const id of new Set(pages.flatMap((p) => Object.keys(p.spread ?? {})))) {
-        const list = pages.map((p) => p.spread?.[id]).filter((s) => s && s.values.length > 1);
-        if (list.length === 0) continue;
-        const min = mean(list.map((s) => s.min));
-        const max = mean(list.map((s) => s.max));
-        out[id] = { median: mean(list.map((s) => s.median)), min, max, values: [min, max] };
+        const spread = meanSpread(pages, id);
+        if (spread) out[id] = spread;
+    }
+    return out;
+}
+
+/**
+ * Means of the two sides over paired pages ([{ a, b }]), metric by metric over the pairs that have the metric on both sides, so a
+ * value of one page is never set against another page's. A metric only one side measured at all keeps that side's own mean; one
+ * both measured, but on no common pair, has none on either. Returns { a: { metrics, spread }, b: { metrics, spread } }.
+ */
+export function pairedMeans(pairs) {
+    const ids = new Set(pairs.flatMap((p) => [...Object.keys(p.a.metrics ?? {}), ...Object.keys(p.b.metrics ?? {})]));
+    const out = { a: { metrics: {}, spread: {} }, b: { metrics: {}, spread: {} } };
+    const finite = (page, id) => Number.isFinite(page.metrics?.[id]);
+    for (const id of ids) {
+        const hasA = pairs.some((p) => finite(p.a, id));
+        const hasB = pairs.some((p) => finite(p.b, id));
+        const sample = hasA && hasB ? pairs.filter((p) => finite(p.a, id) && finite(p.b, id)) : pairs;
+        if (sample.length === 0) continue;
+        for (const side of ['a', 'b']) {
+            const pages = sample.map((p) => p[side]);
+            const value = meanMetrics(pages.map((p) => ({ [id]: p.metrics?.[id] })))[id];
+            if (value !== undefined) out[side].metrics[id] = value;
+            const spread = meanSpread(pages, id);
+            if (spread) out[side].spread[id] = spread;
+        }
     }
     return out;
 }
@@ -899,12 +1060,59 @@ function summaryLines({ better, worse }, labelA, labelB) {
     return out;
 }
 
+/** What a side's runtime numbers were measured with, as a phrase ('' when it has none): runs, form factors, trace slowdown, server encoding. */
+export function describeMeasuredWith(measured) {
+    const s = measured?.settings;
+    if (!s) return '';
+    const parts = [];
+    if (s.runs > 0) parts.push(`Lighthouse ${s.runs} run(s) (${(s.forms ?? []).join(', ')})`);
+    if (s.trace) parts.push(`Chrome trace ${s.trace.runs} run(s), ${s.trace.cpuSlowdown > 1 ? `CPU slowed x${s.trace.cpuSlowdown}` : 'real CPU'}, interactions ${s.trace.interactions}${s.trace.resize ? '' : ', no resize'}`);
+    if (s.serveEncoding) parts.push(`served as ${s.serveEncoding}`);
+    return parts.join('; ');
+}
+
+/** The conditions that change a side's Lighthouse (`lh`) and Chrome trace (`rt`) numbers: [{ name, value, scopes }] of what the side recorded. */
+export function conditionsOf(side) {
+    const m = side?.measured;
+    if (!m) return [];
+    const list = [
+        ['server encoding', m.settings?.serveEncoding, ['lh', 'rt']],
+        ['trace CPU slowdown', m.settings?.trace?.cpuSlowdown, ['rt']],
+        ['trace interactions', m.settings?.trace?.interactions, ['rt']],
+        ['trace resize', m.settings?.trace?.resize, ['rt']],
+        ['Chrome', m.environment?.chrome, ['lh', 'rt']],
+        ['machine', m.environment?.machine, ['lh', 'rt']],
+        ...Object.entries(m.environment?.throttling ?? {}).map(([form, text]) => [`Lighthouse ${form} throttling`, text, ['lh']]),
+    ];
+    return list.filter(([, value]) => value !== undefined && value !== null).map(([name, value, scopes]) => ({ name, value: String(value), scopes }));
+}
+
+/** The conditions both sides recorded and that differ: [{ name, a, b, scopes }]. A condition only one side recorded is not compared. */
+export function differingConditions(a, b) {
+    const other = new Map(conditionsOf(b).map((c) => [c.name, c]));
+    return conditionsOf(a).filter((c) => other.has(c.name) && other.get(c.name).value !== c.value).map((c) => ({ name: c.name, a: c.value, b: other.get(c.name).value, scopes: c.scopes }));
+}
+
+/** Takes the verdict from the Lighthouse and trace rows whose measurement conditions differ between the sides: the values stay. */
+export function muteRuntimeRows(tables, differing) {
+    muteRows(tables, [...new Set(differing.flatMap((d) => d.scopes))].map((scope) => `${scope}.`));
+}
+
+/** Takes the verdict from the rows whose id starts with one of `prefixes`; the values stay. */
+export function muteRows(tables, prefixes) {
+    for (const table of tables) for (const row of table.rows) if (prefixes.some((prefix) => row.id.startsWith(prefix))) row.verdict = 'n/a';
+}
+
 const describeSide = (name, s) => {
     const parts = [`${s.source} (${s.kind}), ${s.pages} page(s)`];
     if (s.buildCommand) parts.push(`built with \`${s.buildCommand}\``);
     if (s.measured) parts.push(`measured ${s.measured.generatedAt.slice(0, 10)}${s.measured.environment?.node ? ` on Node ${s.measured.environment.node}` : ''}`);
+    if (s.conditions) parts.push(`runtime numbers: ${s.conditions}`);
     return `- ${name}: ${parts.join(', ')}`;
 };
+
+/** Ids of the CSS complexity rows: page, site and directory level. */
+const CSS_ROW_PREFIXES = ['cssx.', 'site.css', 'dir.css.'];
 
 /** The whole report.md from the report object built by `buildReport`. */
 export function renderMarkdown(report) {
@@ -973,7 +1181,7 @@ export function buildReport({ a, b = null, settings, environment, generatedAt = 
     const failed = (side) => side.pages.filter((p) => p.error);
     const pairing = b ? pairPages(ok(a), ok(b)) : null;
     const paired = Boolean(pairing?.matched.length);
-    const sideMetrics = (side, pages) => ({ ...meanMetrics(pages.map((p) => p.metrics)), ...side.metrics, ...(side.build ? { 'build.seconds': side.build.seconds } : {}) });
+    const sideMetrics = (side, means) => ({ ...means, ...side.metrics, ...(side.build ? { 'build.seconds': side.build.seconds } : {}) });
     const base = {
         tool: 'compare-builds.mjs',
         generatedAt,
@@ -988,9 +1196,9 @@ export function buildReport({ a, b = null, settings, environment, generatedAt = 
     const notes = [...a.warnings.map((w) => `A: ${w}`), ...(b?.warnings ?? []).map((w) => `B: ${w}`)];
 
     if (!b) {
-        const metrics = sideMetrics(a, ok(a));
-        const spread = {};
-        const tables = categories.map((c) => ({ id: c.id, title: c.title, rows: c.metrics.filter((d) => metrics[d.id] !== undefined).map((d) => ({ ...d, value: metrics[d.id], spread: null })) })).filter((t) => t.rows.length);
+        const metrics = sideMetrics(a, meanMetrics(ok(a).map((p) => p.metrics)));
+        const spreads = meanSpreads(ok(a));
+        const tables = categories.map((c) => ({ id: c.id, title: c.title, rows: c.metrics.filter((d) => metrics[d.id] !== undefined).map((d) => ({ ...d, value: metrics[d.id], spread: spreads[d.id] ?? null })) })).filter((t) => t.rows.length);
         const defs = [...STATIC_CATEGORIES.flatMap((c) => c.metrics), ...forms.flatMap((f) => lighthouseCategory(f).metrics), ...RUNTIME_CATEGORY.metrics];
         const present = (id) => ok(a).some((p) => p.metrics[id] !== undefined);
         const pageDefinitions = [...PAGE_KEY_METRICS, ...CSS_PAGE_METRICS.filter(present), ...forms.flatMap((f) => PAGE_LH_METRICS.map((m) => `lh.${f}.${m}`)), ...RUNTIME_PAGE_METRICS.filter(present)].map((id) => defs.find((d) => d.id === id));
@@ -1005,17 +1213,30 @@ export function buildReport({ a, b = null, settings, environment, generatedAt = 
         };
     }
 
+    const common = paired ? pairedMeans(pairing.matched) : null;
     const basisA = paired ? pairing.matched.map((m) => m.a) : ok(a);
     const basisB = paired ? pairing.matched.map((m) => m.b) : ok(b);
-    const tables = compareCategories(categories, sideMetrics(a, basisA), sideMetrics(b, basisB), meanSpreads(basisA), meanSpreads(basisB));
+    const meansA = common?.a ?? { metrics: meanMetrics(basisA.map((p) => p.metrics)), spread: meanSpreads(basisA) };
+    const meansB = common?.b ?? { metrics: meanMetrics(basisB.map((p) => p.metrics)), spread: meanSpreads(basisB) };
+    const tables = compareCategories(categories, sideMetrics(a, meansA.metrics), sideMetrics(b, meansB.metrics), meansA.spread, meansB.spread);
+    const differing = differingConditions(a, b);
+    muteRuntimeRows(tables, differing);
+    const cssIncomplete = Boolean(a.cssIncomplete || b.cssIncomplete);
+    if (cssIncomplete) muteRows(tables, CSS_ROW_PREFIXES);
     const pageDefs = [...STATIC_CATEGORIES.flatMap((c) => c.metrics), ...forms.flatMap((f) => lighthouseCategory(f).metrics), ...RUNTIME_CATEGORY.metrics];
     const pageIds = [...PAGE_KEY_METRICS, ...CSS_PAGE_METRICS, ...forms.flatMap((f) => PAGE_LH_METRICS.map((m) => `lh.${f}.${m}`)), ...RUNTIME_PAGE_METRICS];
     const matched = (pairing.matched ?? []).map((p) => {
         const [table] = compareCategories([{ id: 'page', title: p.key, metrics: pageIds.map((id) => pageDefs.find((d) => d.id === id)) }], p.a.metrics, p.b.metrics, p.a.spread, p.b.spread);
+        muteRuntimeRows(table ? [table] : [], differing);
+        if (cssIncomplete && table) muteRows([table], CSS_ROW_PREFIXES);
         return { key: p.key, urlA: p.a.url, urlB: p.b.url, rows: table?.rows ?? [] };
     });
     if (!paired && ok(a).length && ok(b).length) notes.unshift('No page of A has the path of a page in B: the means are over all pages of each build, so the page sets (and their content) differ.');
     else if (pairing.onlyA.length || pairing.onlyB.length) notes.unshift(`Means are over the ${pairing.matched.length} paired page(s); ${pairing.onlyA.length} page(s) only in A and ${pairing.onlyB.length} only in B are listed at the end.`);
+    const unequalPaths = pairing.matched.filter((m) => m.key.includes(' ↔ '));
+    if (unequalPaths.length) notes.unshift(`The two single pages have different paths (${unequalPaths[0].key}): the deltas compare different pages, which may be intended.`);
+    if (differing.length) notes.unshift(`Measurement conditions differ between A and B (${differing.map((d) => d.name).join('; ')}): the Lighthouse and Chrome trace rows that depend on them show the values without a verdict (✓ ✗ ≈).`);
+    if (cssIncomplete) notes.unshift('A stylesheet did not parse completely (see the warnings): the CSS complexity rows show the values without a verdict, since missing rules would read as an improvement.');
     return {
         ...base,
         basis: paired ? `mean per page over ${pairing.matched.length} paired page(s)` : ok(a).length && ok(b).length ? 'mean per page over all pages of each build (no page paths in common)' : 'no pages (build directory totals only)',
@@ -1031,7 +1252,7 @@ export function buildReport({ a, b = null, settings, environment, generatedAt = 
 }
 
 function describeData(d) {
-    return { source: d.source, kind: d.kind, pages: d.pages.length, buildCommand: d.build?.command ?? null, measured: d.loadedFrom ? d.measured : null };
+    return { source: d.source, kind: d.kind, pages: d.pages.length, buildCommand: d.build?.command ?? null, measured: d.loadedFrom ? d.measured : null, conditions: describeMeasuredWith(d.measured) };
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -1067,7 +1288,7 @@ function timedBuild(command, cwd) {
 
 const localPageExists = (dir, pathname) => {
     const target = resolve(dir, `.${decodeURIComponent(pathname)}`);
-    return [target, `${target}.html`, join(target, 'index.html')].some((p) => existsSync(p) && statSync(p).isFile());
+    return [target, `${target}.html`, `${target}.htm`, join(target, 'index.html'), join(target, 'index.htm')].some((p) => existsSync(p) && statSync(p).isFile());
 };
 
 /** A side of the comparison: a saved report (`report.json[#a|#b]`), a build directory or a URL. */
@@ -1097,10 +1318,18 @@ async function prepareSide(name, target, o) {
         side.origin = new URL(target).origin;
     }
     const urlsFile = typeof o.urls === 'string' ? readFileSync(o.urls, 'utf8') : null;
-    if (urlsFile) side.pages = parseUrlsFile(urlsFile, side.origin).map((e) => ({ url: e.url }));
+    // The list is shared by both sides, so an entry names a page by its path and query, read against each side's own base (an absolute URL included).
+    if (urlsFile) side.pages = parseUrlsFile(urlsFile, side.origin).map((e) => ({ url: new URL(new URL(e.url).pathname + new URL(e.url).search, side.origin).href }));
     else if (side.kind === 'dir') side.pages = discoverPages(side.dir).map((p) => ({ url: new URL(p, side.origin).href }));
     else side.pages = [{ url: new URL(target).href }];
     side.pages = side.pages.map((p) => ({ ...p, key: pageKey(p.url) }));
+    // `/docs` and `/docs/` are one page: it is measured once, so two pages of A never pair with the same page of B.
+    const seenKeys = new Set();
+    side.pages = side.pages.filter((p) => {
+        if (!seenKeys.has(p.key)) return seenKeys.add(p.key);
+        side.warnings.push(`${new URL(p.url).pathname} is the same page as ${p.key} (trailing slash): measured once.`);
+        return false;
+    });
     // The URL file is shared by both sides: a path the directory does not hold is not a page of this build.
     if (side.kind === 'dir' && urlsFile) side.pages = side.pages.filter((p) => localPageExists(side.dir, new URL(p.url).pathname));
     return { name, live: side };
@@ -1118,6 +1347,10 @@ async function analyzeSide(side) {
         if (result.error) side.warnings.push(`${page.key} not measured: ${result.error}`);
         if (result.missing?.length) side.warnings.push(`${page.key}: ${result.missing.length} referenced file(s) not found (${result.missing.slice(0, 3).join(', ')})`);
         if (result.external?.length) side.warnings.push(`${page.key}: ${result.external.length} external file(s) not counted (${result.external.slice(0, 3).join(', ')})`);
+        if (result.cssErrors?.length) {
+            side.cssIncomplete = true;
+            side.warnings.push(`${page.key}: ${result.cssErrors.length} stylesheet(s) did not parse completely (${result.cssErrors.slice(0, 3).join(', ')}): their rules are missing from the CSS complexity numbers, which are no measure of the change.`);
+        }
     }
     side.pages = analyzed;
     const ok = analyzed.filter((p) => p.static);
@@ -1138,6 +1371,10 @@ async function analyzeSide(side) {
         if (parser) {
             const sheets = walkFiles(side.dir).filter((f) => classifyPath(f) === 'css');
             side.metrics = { ...side.metrics, ...directoryCssMetrics(sheets, (f) => readFileSync(f, 'utf8'), parser) };
+            if (side.metrics['dir.css.parseErrors']) {
+                side.cssIncomplete = true;
+                side.warnings.push(`${side.metrics['dir.css.parseErrors']} rule(s) or stylesheet(s) of the build directory did not parse: they are missing from the CSS complexity numbers, which are no measure of the change.`);
+            }
         }
         const vite = viteOf(side.dir);
         if (vite) side.metrics = { ...side.metrics, ...viteMetrics(vite) };
@@ -1267,7 +1504,7 @@ export function sideData(side, lhResults, forms, measured, trace = null) {
         }
         return { key: page.key, url: page.url, ...(page.error ? { error: page.error } : { files: page.static.files, missing: page.static.missing, external: page.static.external }), metrics, spread, ...(traced ? { selectorTop: traced.selectorTop } : {}) };
     });
-    return { label: side.label, source: side.source, kind: side.kind, build: side.build ?? null, warnings: side.warnings, metrics: side.metrics, pages, measured, ...(trace ? { selectorTop: trace.selectorTop[side.name] ?? [] } : {}) };
+    return { label: side.label, source: side.source, kind: side.kind, build: side.build ?? null, warnings: side.warnings, cssIncomplete: Boolean(side.cssIncomplete), metrics: side.metrics, pages, measured, ...(trace ? { selectorTop: trace.selectorTop[side.name] ?? [] } : {}) };
 }
 
 async function check() {
@@ -1284,14 +1521,17 @@ async function check() {
 async function run(o) {
     if (typeof o.a !== 'string') die('Missing --a (a build directory, a URL or a saved report.json); --b is optional: without it the run is a snapshot of A.');
     if (o.b === true) die('--b needs a build directory, a URL or a saved report.json.');
-    const runs = o.runs === undefined ? 5 : Number(o.runs);
-    if (!Number.isInteger(runs) || runs < 0) die('--runs must be a whole number (0 skips Lighthouse).');
+    const requestedRuns = o.runs === undefined ? 5 : Number(o.runs);
+    if (!Number.isInteger(requestedRuns) || requestedRuns < 0) die('--runs must be a whole number (0 skips Lighthouse).');
+    // Chrome, Lighthouse and Playwright are needed for a side that is measured live only: two saved reports are compared as they are.
+    const measuresLive = ['a', 'b'].some((name) => typeof o[name] === 'string' && (isUrl(o[name]) || !REPORT_REF.test(o[name])));
+    const runs = measuresLive ? requestedRuns : 0;
     const forms = String(o.form ?? 'mobile,desktop').split(',').map((s) => s.trim()).filter(Boolean);
     if (forms.length === 0 || forms.some((f) => f !== 'mobile' && f !== 'desktop')) die('--form is a list of mobile and desktop.');
     if (o['serve-encoding'] !== undefined && !['br', 'gzip', 'identity'].includes(o['serve-encoding'])) die('--serve-encoding is br, gzip or identity.');
     if (runs > 0 && !((await hasLighthouse()) && hasChrome())) die(`Lighthouse or Chrome is missing: run with --check, or use --runs 0. ${INSTALL_LIGHTHOUSE}`);
-    const trace = Boolean(o.trace || o.interact);
-    const traceRuns = o['trace-runs'] === undefined ? (runs > 0 ? runs : 5) : Number(o['trace-runs']);
+    const trace = measuresLive && Boolean(o.trace || o.interact);
+    const traceRuns = o['trace-runs'] === undefined ? (requestedRuns > 0 ? requestedRuns : 5) : Number(o['trace-runs']);
     if (!Number.isInteger(traceRuns) || traceRuns < 1) die('--trace-runs must be a whole number of at least 1.');
     const cpu = o['cpu-slowdown'] === undefined ? 1 : Number(o['cpu-slowdown']);
     if (!(cpu >= 1)) die('--cpu-slowdown is a number, 1 or more.');

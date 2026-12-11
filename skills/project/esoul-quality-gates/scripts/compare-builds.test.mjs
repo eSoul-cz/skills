@@ -1,8 +1,8 @@
 // Self-test of compare-builds.mjs (no browser, loopback server only): node --test scripts/compare-builds.test.mjs
 import assert from 'node:assert/strict';
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { basename, join } from 'node:path';
 import { test } from 'node:test';
 
 import {
@@ -16,6 +16,7 @@ import {
     classifyPath,
     compareCategories,
     delta,
+    differingConditions,
     directoryMetrics,
     discoverPages,
     formatDelta,
@@ -24,7 +25,9 @@ import {
     httpFetcher,
     median,
     meanMetrics,
+    muteRuntimeRows,
     pageKey,
+    pairedMeans,
     pairPages,
     parseJsImports,
     renderMarkdown,
@@ -133,9 +136,27 @@ test('analyzeCss picks one font per @font-face and separates images', () => {
     assert.deepEqual(analyzeCss(css), { imports: ['./b.css'], fonts: ['/f.woff2', '/g.ttf'], images: ['/bg.png'] });
 });
 
-test('parseJsImports follows static imports and re-exports only', () => {
+test('parseJsImports follows static imports and re-exports only, never text inside strings, comments, templates or regular expressions', () => {
     const code = `import{a as b}from"./c.js";import "./side.js";export*from"./d.js";import x from '../up.js';import("./lazy.js");import y from"pkg";const s="import z from './str.js'";`;
-    assert.deepEqual(parseJsImports(code).sort(), ['../up.js', './c.js', './d.js', './side.js', './str.js']);
+    assert.deepEqual(parseJsImports(code).sort(), ['../up.js', './c.js', './d.js', './side.js']);
+    const tricky = [
+        '// import a from "./line.js"',
+        '/* import b from "./block.js"; */',
+        'const t = `import c from "./tpl.js" ${`nested ${"import d from \'./deep.js\'"}`}`;',
+        'const r = /import e from "\\/rx.js"/.test(s) / 2;',
+        'import f, { g as h } from "./named.js";',
+        'export { i } from "./reexport.js";',
+        'export * as j from "./ns.js";',
+        'export const k = 1; export default function () {}',
+        'const m = import.meta.url; await import("./dyn.js");',
+    ].join('\n');
+    assert.deepEqual(parseJsImports(tricky).sort(), ['./named.js', './ns.js', './reexport.js']);
+});
+
+test('analyzeHtml reads the first <base href>, which relative references resolve against', () => {
+    const doc = analyzeHtml('<head><base target="_blank"><base href="/release/"><base href="/other/"><link rel="stylesheet" href="app.css"></head>');
+    assert.equal(doc.base, '/release/');
+    assert.equal(analyzeHtml('<link rel="stylesheet" href="app.css">').base, null);
 });
 
 test('classifyPath maps extensions to the build-directory types', () => {
@@ -188,6 +209,29 @@ test('analyzePage follows CSS imports, fonts, scripts and their static imports o
     const before = fetches;
     await analyzePage('https://site.test/', { fetcher, cache });
     assert.equal(fetches - before, 1, 'files already measured are not fetched again');
+});
+
+test('analyzePage resolves references against <base href>, follows a redirect to the target for the files it imports, and counts a redirect to another origin as external', async () => {
+    const files = {
+        '/docs/page': '<html><head><base href="/release/"><link rel="stylesheet" href="app.css"><link rel="stylesheet" href="/go-cdn.css"><style>@import "inline.css";</style></head></html>',
+        '/dist/app.css': '@import "./theme.css";',
+        '/release/inline.css': 'i{}',
+        '/dist/theme.css': 'a{}',
+        '/docs/app.css': 'WRONG',
+    };
+    // /release/app.css redirects to /dist/app.css, so its import of ./theme.css is /dist/theme.css, not /release/theme.css.
+    const redirects = { '/release/app.css': 'https://site.test/dist/app.css', '/go-cdn.css': 'https://cdn.example.com/x.css' };
+    const plain = fakeSite(files);
+    const fetcher = async (url) => {
+        const to = redirects[new URL(url).pathname];
+        if (!to) return plain(url);
+        const target = to.startsWith('https://site.test') ? await plain(to) : { status: 200, body: Buffer.from('x') };
+        return { ...target, finalUrl: to };
+    };
+    const page = await analyzePage('https://site.test/docs/page', { fetcher });
+    assert.deepEqual(page.files.map((f) => f.url).sort(), ['/dist/theme.css', '/release/app.css', '/release/inline.css']);
+    assert.deepEqual(page.external, ['https://cdn.example.com/x.css']);
+    assert.deepEqual(page.missing, []);
 });
 
 test('analyzePage reports an HTTP error instead of a page', async () => {
@@ -247,7 +291,11 @@ test('analyzeViteManifest sums an entry with its static imports and their CSS, a
 test('the static server resolves pages, redirects directories and answers identity or br as asked', async () => {
     const root = tmp();
     const body = 'hello '.repeat(500);
-    writeTree(root, { 'index.html': body, 'about/index.html': 'about', 'x.html': 'x', 'a.css': 'b{}', 'img.png': 'PNG' });
+    const outside = join(root, '..', `${basename(root)}-secret`);
+    writeFileSync(outside, 'TOP SECRET');
+    writeTree(root, { 'index.html': body, 'about/index.html': 'about', 'x.html': 'x', 'a.css': 'b{}', 'img.png': 'PNG', 'guide.htm': 'guide', 'docs/index.htm': 'docs' });
+    symlinkSync(outside, join(root, 'leak.txt'));
+    symlinkSync(join(root, 'x.html'), join(root, 'alias.html'));
     const plain = await startStaticServer(root);
     const br = await startStaticServer(root, { encoding: 'br' });
     try {
@@ -257,7 +305,16 @@ test('the static server resolves pages, redirects directories and answers identi
         assert.equal((await hit(plain.origin, '/about')).status, 301);
         assert.equal(await (await hit(plain.origin, '/x')).text(), 'x');
         assert.equal((await hit(plain.origin, '/nope')).status, 404);
-        assert.equal((await hit(plain.origin, '/../secret')).status, 404);
+        // A traversal the URL parser would normalise away is still sent encoded (%2f): the file beside the root has to stay unserved.
+        const escaped = await hit(plain.origin, `/..%2f${basename(outside)}`);
+        assert.equal(escaped.status, 404);
+        assert.doesNotMatch(await escaped.text(), /TOP SECRET/);
+        // A link inside the build to a file outside it is not served; a link to a file inside is.
+        assert.equal((await hit(plain.origin, '/leak.txt')).status, 404);
+        assert.equal(await (await hit(plain.origin, '/alias.html')).text(), 'x');
+        // .htm pages answer at the path discoverPages lists for them.
+        assert.equal(await (await hit(plain.origin, '/guide')).text(), 'guide');
+        assert.equal(await (await hit(plain.origin, '/docs/')).text(), 'docs');
         assert.match((await hit(plain.origin, '/a.css')).headers.get('content-type'), /^text\/css/);
         const raw = await httpFetcher(`${plain.origin}/`);
         assert.equal(raw.body.length, body.length);
@@ -271,6 +328,7 @@ test('the static server resolves pages, redirects directories and answers identi
         await plain.close();
         await br.close();
         rmSync(root, { recursive: true });
+        rmSync(outside, { force: true });
     }
 });
 
@@ -319,6 +377,46 @@ test('pairPages pairs by path, and pairs two lone pages with different paths', (
 
 test('meanMetrics skips missing values per metric', () => {
     assert.deepEqual(meanMetrics([{ a: 2, b: 10 }, { a: 4 }]), { a: 3, b: 10 });
+});
+
+test('pairPages pairs a page of B once', () => {
+    const p = (key) => ({ key });
+    const paired = pairPages([p('/docs'), p('/docs')], [p('/docs')]);
+    assert.equal(paired.matched.length, 1);
+    assert.equal(paired.onlyA.length, 1);
+});
+
+test('pairedMeans sets a page only against the same page, and a range only over the pages of the mean', () => {
+    const run = (min, max) => ({ median: (min + max) / 2, min, max, values: [min, max] });
+    // A measured the LCP of / only, B of /detail only: both measured it, on no common page, so neither side has a mean.
+    const a = [
+        { metrics: { lcp: 100, fcp: 10 }, spread: { lcp: run(90, 110), fcp: run(8, 12) } },
+        { metrics: { fcp: 30 }, spread: {} },
+    ];
+    const b = [
+        { metrics: { fcp: 20 }, spread: { fcp: run(18, 22) } },
+        { metrics: { lcp: 300, fcp: 40 }, spread: { lcp: run(280, 320), fcp: run(38, 42) } },
+    ];
+    const means = pairedMeans(a.map((page, i) => ({ a: page, b: b[i] })));
+    assert.equal('lcp' in means.a.metrics || 'lcp' in means.b.metrics, false);
+    assert.deepEqual([means.a.metrics.fcp, means.b.metrics.fcp], [20, 30]);
+    // The second page of A has no runs to range over, so the mean of fcp has no range on that side.
+    assert.equal(means.a.spread.fcp, undefined);
+    assert.deepEqual(means.b.spread.fcp.values, [28, 32]);
+    // A metric only B measured keeps B's own mean.
+    const oneSided = pairedMeans([{ a: { metrics: {} }, b: { metrics: { tbt: 5 } } }]);
+    assert.deepEqual([oneSided.a.metrics.tbt, oneSided.b.metrics.tbt], [undefined, 5]);
+});
+
+test('differing measurement conditions take the verdict from the runtime rows and leave the values', () => {
+    const side = (cpu) => ({ measured: { settings: { serveEncoding: 'br', trace: { runs: 3, cpuSlowdown: cpu, interactions: 'built-in', resize: true } }, environment: { chrome: 'Chrome 1', machine: 'M' } } });
+    assert.deepEqual(differingConditions(side(1), side(1)), []);
+    const differing = differingConditions(side(4), side(1));
+    assert.deepEqual(differing.map((d) => [d.name, d.a, d.b]), [['trace CPU slowdown', '4', '1']]);
+    assert.deepEqual(differingConditions(side(4), { measured: { settings: { serveEncoding: 'br' } } }), []);
+    const tables = [{ rows: [{ id: 'rt.styleLayout.ms', verdict: 'worse' }, { id: 'lh.mobile.performance', verdict: 'better' }, { id: 'html.raw', verdict: 'better' }] }];
+    muteRuntimeRows(tables, differing);
+    assert.deepEqual(tables[0].rows.map((r) => r.verdict), ['n/a', 'better', 'better']);
 });
 
 test('compareCategories computes the deltas, drops empty rows and biggestDeltas ranks by relative change', () => {
