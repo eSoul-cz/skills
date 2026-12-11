@@ -260,6 +260,9 @@ const nearestRule = (node) => {
     return null;
 };
 
+/** A selector, written as `:is(...)`, whose specificity is `triple` (ids, classes, types): what a nesting selector counts as. */
+const specificityStandIn = (triple) => (triple[0] + triple[1] + triple[2] === 0 ? ':where(p)' : `:is(${[...Array(triple[0]).fill('#p'), ...Array(triple[1]).fill('.p'), ...Array(triple[2]).fill('p')].join(' ')})`);
+
 /**
  * Statistics of one stylesheet: counts (rules, selectors, declarations), specificity (sums for the mean, maximum,
  * distribution), selector shapes, custom properties, at-rules. `parser` is `loadCssParser()`. A stylesheet that does not
@@ -333,15 +336,19 @@ export function analyzeStylesheet(css, parser) {
             for (const s of shapes) stats.shapes[s]++;
             stats.depthSum += compounds;
             stats.depthMax = Math.max(stats.depthMax, compounds);
-            let spec = selectorSpecificity(selector); // a nesting selector (&) adds nothing itself
+            let spec;
             if (parentSpec) {
-                // Each nesting node (an AST node, never the character inside an attribute value) is the parent; without one the parent is the implicit ancestor.
-                let ampersands = 0;
-                selector.walkNesting(() => {
-                    ampersands++;
+                // Each nesting selector (an AST node, never a character inside an attribute value) is replaced, in its place, by :is() of a selector that has the parent's specificity, so :where(&) stays 0 and :not(&) takes the parent's; with none, the parent is the implicit ancestor.
+                const copy = selector.clone();
+                const nests = [];
+                copy.walkNesting((n) => {
+                    nests.push(n);
                 });
-                const times = Math.max(ampersands, 1);
-                spec = { a: spec.a + parentSpec[0] * times, b: spec.b + parentSpec[1] * times, c: spec.c + parentSpec[2] * times };
+                for (const n of nests) n.replaceWith(parse(specificityStandIn(parentSpec)).nodes[0].nodes[0]);
+                spec = selectorSpecificity(copy);
+                if (nests.length === 0) spec = { a: spec.a + parentSpec[0], b: spec.b + parentSpec[1], c: spec.c + parentSpec[2] };
+            } else {
+                spec = selectorSpecificity(selector); // a nesting selector (&) adds nothing itself
             }
             const triple = [spec.a, spec.b, spec.c];
             for (let i = 0; i < 3; i++) stats.specSum[i] += triple[i];

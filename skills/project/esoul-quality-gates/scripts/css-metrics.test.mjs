@@ -67,6 +67,9 @@ test('a nested rule has the specificity of :is(parent) child, a keyframe step is
 test('a nested rule adds the parent once per nesting selector, not for an ampersand inside an attribute value, and deep nesting stays cheap', needsParser, () => {
     assert.deepEqual(analyzeStylesheet('.parent { [data-label="A&B"] { color: red } }', parser).specMax, [0, 2, 0]);
     assert.deepEqual(analyzeStylesheet('.parent { & & { color: red } }', parser).specMax, [0, 2, 0]);
+    // The parent counts where the nesting selector stands: :where(&) is 0, :not(&) takes the parent's specificity.
+    assert.deepEqual(analyzeStylesheet('#parent { :where(&).child { color: red } }', parser).specMax, [1, 0, 0]);
+    assert.deepEqual(analyzeStylesheet('.parent { :not(&) { color: red } }', parser).specMax, [0, 1, 0]);
     // Twenty levels of two selectors each: a parent's text copied into its children would double twenty times.
     let open = '';
     let close = '';
