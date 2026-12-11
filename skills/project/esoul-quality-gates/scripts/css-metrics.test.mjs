@@ -64,6 +64,21 @@ test('a nested rule has the specificity of :is(parent) child, a keyframe step is
     assert.equal(s.keyframes, 1);
 });
 
+test('a nested rule adds the parent once per nesting selector, not for an ampersand inside an attribute value, and deep nesting stays cheap', needsParser, () => {
+    assert.deepEqual(analyzeStylesheet('.parent { [data-label="A&B"] { color: red } }', parser).specMax, [0, 2, 0]);
+    assert.deepEqual(analyzeStylesheet('.parent { & & { color: red } }', parser).specMax, [0, 2, 0]);
+    // Twenty levels of two selectors each: a parent's text copied into its children would double twenty times.
+    let open = '';
+    let close = '';
+    for (let i = 0; i < 20; i++) {
+        open += `.a${i}, .b${i} { `;
+        close += ' }';
+    }
+    const s = analyzeStylesheet(`${open}color: red;${close}`, parser);
+    assert.equal(s.rules, 20);
+    assert.deepEqual(s.specMax, [0, 20, 0]);
+});
+
 test('stylesheet statistics: rules, selectors, declarations, buckets, shapes, custom properties, layers and at-rules', needsParser, () => {
     const s = analyzeStylesheet(FIXTURE, parser);
     assert.deepEqual([s.rules, s.selectors, s.declarations], [11, 12, 13]);
@@ -157,6 +172,14 @@ test('summarizeSelectorStats adds a selector over the events, leaves the user-ag
     assert.deepEqual(s.selectors.get('.a'), { attempts: 150, fastReject: 30, matches: 7, elapsedUs: 15 });
     assert.equal(s.selectors.has('button:active'), false);
     assert.deepEqual(s.totals, { attempts: 160, fastReject: 30, matches: 17, elapsedUs: 16, selectors: 2 });
+});
+
+test('a run without SelectorStats records has no selector metrics; a record with no author selector is a real zero', () => {
+    const missing = summarizeSelectorStats([{ name: 'SelectorStats', ph: 'X', args: {} }]);
+    assert.equal(missing.recorded, false);
+    assert.equal(Object.keys(aggregateTrace({ stats: [missing] }).metrics).some((id) => id.startsWith('rt.sel.')), false);
+    const empty = summarizeSelectorStats([{ name: 'SelectorStats', ph: 'X', args: { selector_stats: { selector_timings: [] } } }]);
+    assert.equal(aggregateTrace({ stats: [empty] }).metrics['rt.sel.attempts'], 0);
 });
 
 test('aggregateTrace takes the median of the runs, keeps their range and ranks the slowest selectors by their median time', () => {

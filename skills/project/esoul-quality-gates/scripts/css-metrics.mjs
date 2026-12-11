@@ -124,10 +124,10 @@ export const RUNTIME_CATEGORY = {
         rt('sel.matches', 'Selector matches', 'count', 'none', { noisy: false, summary: false }),
         rt('sel.unique', 'Selectors tried at least once', 'count', 'none', { noisy: false, summary: false }),
         rt('sel.elapsed', 'Selector matching time (stats pass; inflated by the statistics themselves)', 'ms1'),
-        rt('cov.totalBytes', 'CSS the browser parsed (characters)', 'count', 'lower', { noisy: false }),
+        rt('cov.totalBytes', 'CSS in the style sheets Playwright captured (characters; <style> inserted by script without a sourceURL is not captured)', 'count', 'lower', { noisy: false }),
         rt('cov.usedBytes', 'CSS used by this load (characters)', 'count', 'none', { noisy: false, summary: false }),
         rt('cov.usedRatio', 'Used share of the CSS', 'ratio', 'higher', { noisy: false }),
-        rt('cov.rules', 'Style rules the browser parsed', 'count', 'lower', { noisy: false }),
+        rt('cov.rules', 'Style rules in the captured style sheets', 'count', 'lower', { noisy: false }),
         rt('cov.usedRules', 'Style rules used', 'count', 'none', { noisy: false, summary: false }),
         rt('cov.charsPerUsedRule', 'CSS characters shipped per used rule', 'mean', 'lower', { noisy: false }),
     ],
@@ -275,7 +275,7 @@ export function analyzeStylesheet(css, parser) {
         stats.errors++;
         return stats;
     }
-    const resolved = new WeakMap(); // rule -> its complex selectors with the parent written in
+    const strongest = new WeakMap(); // rule -> the specificity triple of its strongest selector, the parent written in
     const steps = new WeakSet(); // keyframe steps: not style rules
     const parse = (text) => selectorParser().astSync(text);
 
@@ -316,43 +316,41 @@ export function analyzeStylesheet(css, parser) {
         }
         stats.rules++;
         const parentRule = nearestRule(node);
-        const parentIs = parentRule ? `:is(${(resolved.get(parentRule) ?? [parentRule.selector]).join(', ')})` : null;
-        const list = [];
+        // What `&` stands for is :is(parent), whose specificity is that of the parent's strongest selector: carry that triple down, not the parent's selector text (which would double with every level).
+        const parentSpec = parentRule ? strongest.get(parentRule) ?? null : null;
         let ast;
         try {
             ast = parse(node.selector);
         } catch {
             stats.errors++;
-            resolved.set(node, [node.selector]);
+            strongest.set(node, parentSpec ?? [0, 0, 0]);
             return;
         }
+        let ruleMax = [0, 0, 0];
         for (const selector of ast.nodes) {
             stats.selectors++;
-            const own = String(selector).trim();
             const { shapes, compounds } = inspectSelector(selector);
             for (const s of shapes) stats.shapes[s]++;
             stats.depthSum += compounds;
             stats.depthMax = Math.max(stats.depthMax, compounds);
-            let spec;
-            if (parentIs) {
-                const text = own.includes('&') ? own.replaceAll('&', parentIs) : `${parentIs} ${own}`;
-                list.push(text);
-                try {
-                    spec = selectorSpecificity(parse(text).nodes[0]);
-                } catch {
-                    spec = selectorSpecificity(selector);
-                }
-            } else {
-                list.push(own);
-                spec = selectorSpecificity(selector);
+            let spec = selectorSpecificity(selector); // a nesting selector (&) adds nothing itself
+            if (parentSpec) {
+                // Each nesting node (an AST node, never the character inside an attribute value) is the parent; without one the parent is the implicit ancestor.
+                let ampersands = 0;
+                selector.walkNesting(() => {
+                    ampersands++;
+                });
+                const times = Math.max(ampersands, 1);
+                spec = { a: spec.a + parentSpec[0] * times, b: spec.b + parentSpec[1] * times, c: spec.c + parentSpec[2] * times };
             }
             const triple = [spec.a, spec.b, spec.c];
             for (let i = 0; i < 3; i++) stats.specSum[i] += triple[i];
             if (compareSpec(triple, stats.specMax) > 0) stats.specMax = triple;
+            if (compareSpec(triple, ruleMax) > 0) ruleMax = triple;
             const bucket = spec.a > 0 ? 'id' : spec.b === 0 && spec.c === 0 ? 'where' : spec.b === 0 ? 'type' : spec.b === 1 ? 'one' : spec.b === 2 ? 'two' : 'three';
             stats.buckets[bucket]++;
         }
-        resolved.set(node, list);
+        strongest.set(node, ruleMax);
     });
     return stats;
 }
@@ -409,10 +407,10 @@ export function cssMetrics(stats) {
 /** Site-level bag of the unique stylesheets of a build (`site.css*`). */
 export const siteCssMetrics = (stats) => ({ 'site.cssRules': stats.rules, 'site.cssSelectors': stats.selectors, 'site.cssDeclarations': stats.declarations, 'site.cssSpecMax': specScalar(stats.specMax) });
 
-/** `dir.css.*` of every stylesheet of a build directory: `read(path) -> string`. */
+/** `dir.css.*` of every stylesheet of a build directory: `read(path) -> string`. `dir.css.parseErrors` counts what did not parse (no row of its own: the report warns). */
 export function directoryCssMetrics(paths, read, parser) {
     const stats = mergeStats(paths.map((p) => analyzeStylesheet(read(p), parser)));
-    return { 'dir.css.rules': stats.rules, 'dir.css.selectors': stats.selectors, 'dir.css.declarations': stats.declarations, 'dir.css.specMax': specScalar(stats.specMax) };
+    return { 'dir.css.rules': stats.rules, 'dir.css.selectors': stats.selectors, 'dir.css.declarations': stats.declarations, 'dir.css.specMax': specScalar(stats.specMax), 'dir.css.parseErrors': stats.errors };
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -468,13 +466,17 @@ export function summarizeTrace(events) {
     return out;
 }
 
-/** Selector statistics of Chrome (`SelectorStats` events, category disabled-by-default-blink.debug): author stylesheets only, per selector text. */
+/** Selector statistics of Chrome (`SelectorStats` events, category disabled-by-default-blink.debug): author stylesheets only, per selector text. `recorded` is false when no event carried the statistics. */
 export function summarizeSelectorStats(events) {
     const selectors = new Map();
     const totals = { attempts: 0, fastReject: 0, matches: 0, elapsedUs: 0 };
+    let recorded = false;
     for (const e of events) {
         if (e.name !== 'SelectorStats') continue;
-        for (const s of e.args?.selector_stats?.selector_timings ?? []) {
+        const timings = e.args?.selector_stats?.selector_timings;
+        if (!Array.isArray(timings)) continue;
+        recorded = true;
+        for (const s of timings) {
             if (String(s.style_sheet_id).startsWith('ua-')) continue;
             const row = selectors.get(s.selector) ?? { attempts: 0, fastReject: 0, matches: 0, elapsedUs: 0 };
             row.attempts += s.match_attempts ?? 0;
@@ -485,7 +487,7 @@ export function summarizeSelectorStats(events) {
         }
     }
     for (const row of selectors.values()) for (const k of Object.keys(totals)) totals[k] += row[k];
-    return { totals: { ...totals, selectors: selectors.size }, selectors };
+    return { totals: { ...totals, selectors: selectors.size }, selectors, recorded };
 }
 
 const medianOf = (values) => {
@@ -555,16 +557,18 @@ export function aggregateTrace({ timing = [], stats = [], coverage = null, inter
     }
     if (interactions !== null) metrics['rt.interactions'] = interactions;
     const selectorAll = new Map();
-    if (stats.length) {
-        put('rt.sel.attempts', stats.map((s) => s.totals.attempts));
-        put('rt.sel.fastReject', stats.map((s) => s.totals.fastReject));
-        put('rt.sel.fastRejectRatio', stats.map((s) => (s.totals.attempts ? s.totals.fastReject / s.totals.attempts : null)));
-        put('rt.sel.matches', stats.map((s) => s.totals.matches));
-        put('rt.sel.unique', stats.map((s) => s.totals.selectors));
-        put('rt.sel.elapsed', stats.map((s) => s.totals.elapsedUs / 1000));
-        const keys = new Set(stats.flatMap((s) => [...s.selectors.keys()]));
+    // A run without any SelectorStats record (the event is missing or has another shape) says nothing about selector work: no value, not a zero.
+    const recorded = stats.filter((s) => s.recorded !== false);
+    if (recorded.length) {
+        put('rt.sel.attempts', recorded.map((s) => s.totals.attempts));
+        put('rt.sel.fastReject', recorded.map((s) => s.totals.fastReject));
+        put('rt.sel.fastRejectRatio', recorded.map((s) => (s.totals.attempts ? s.totals.fastReject / s.totals.attempts : null)));
+        put('rt.sel.matches', recorded.map((s) => s.totals.matches));
+        put('rt.sel.unique', recorded.map((s) => s.totals.selectors));
+        put('rt.sel.elapsed', recorded.map((s) => s.totals.elapsedUs / 1000));
+        const keys = new Set(recorded.flatMap((s) => [...s.selectors.keys()]));
         for (const key of keys) {
-            const field = (f) => medianOf(stats.map((s) => s.selectors.get(key)?.[f] ?? 0));
+            const field = (f) => medianOf(recorded.map((s) => s.selectors.get(key)?.[f] ?? 0));
             selectorAll.set(key, { attempts: field('attempts'), fastReject: field('fastReject'), matches: field('matches'), elapsedUs: field('elapsedUs') });
         }
     }
