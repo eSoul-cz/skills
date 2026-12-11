@@ -68,8 +68,11 @@ test('a nested rule adds the parent once per nesting selector, not for an ampers
     assert.deepEqual(analyzeStylesheet('.parent { [data-label="A&B"] { color: red } }', parser).specMax, [0, 2, 0]);
     assert.deepEqual(analyzeStylesheet('.parent { & & { color: red } }', parser).specMax, [0, 2, 0]);
     // The parent counts where the nesting selector stands: :where(&) is 0, :not(&) takes the parent's specificity.
-    assert.deepEqual(analyzeStylesheet('#parent { :where(&).child { color: red } }', parser).specMax, [1, 0, 0]);
-    assert.deepEqual(analyzeStylesheet('.parent { :not(&) { color: red } }', parser).specMax, [0, 1, 0]);
+    // specMax would be decided by the parent, so the sum is read: parent + the nested selector's own specificity.
+    // #parent [1,0,0] + :where(&).child [0,1,0]
+    assert.deepEqual(analyzeStylesheet('#parent { :where(&).child { color: red } }', parser).specSum, [1, 1, 0]);
+    // .parent [0,1,0] + :not(&) [0,1,0]
+    assert.deepEqual(analyzeStylesheet('.parent { :not(&) { color: red } }', parser).specSum, [0, 2, 0]);
     // Twenty levels of two selectors each: a parent's text copied into its children would double twenty times.
     let open = '';
     let close = '';
