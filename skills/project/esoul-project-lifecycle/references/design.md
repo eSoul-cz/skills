@@ -27,7 +27,9 @@ eSoul mockups module, and treats the approved design as part of the specificatio
   what a screen shows. Missing data → `question` issue.
 - Design every screen at desktop 1440 px and mobile 390 px.
 - Notes on the canvas named „Poznámka — …“ are binding specification for implementation.
-- Design tokens go into code once (Tailwind `@theme` or equivalent) and are lint-enforced.
+- Design tokens go into code once and are lint-enforced. A project on the `design-system` addon (the
+  default) takes them into code with `esoul-design-system` (token inventory, `tokens.css`, component
+  map); one on `tailwind-shadcn` puts them in the Tailwind `@theme` as `package/tailwind-shadcn` says.
 
 ## Review loop with the client
 

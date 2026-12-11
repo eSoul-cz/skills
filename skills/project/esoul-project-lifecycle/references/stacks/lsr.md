@@ -3,7 +3,7 @@
 PHP application on the LSR packages (`lsr/*`), served by RoadRunner, with an Inertia and Vue
 frontend. The rules live in the guideline layer `framework/lsr` (`architecture.md`, `frontend.md`,
 `tools.md`, `testing.md`, `deployment.md`), plus `package/lsr-cqrs` when `lsr/cqrs` is installed
-and `package/inertia-vue`, rendered into the project's `docs/project_guidelines/`. This profile
+and `package/inertia-vue` (plus the styling layer `package/design-system` of the default `design-system` addon, or `package/tailwind-shadcn` of the opt-in `tailwind-shadcn` addon), rendered into the project's `docs/project_guidelines/`. This profile
 holds only the bootstrap specifics. Examples: `esoul-internal`, `code-hunt-game`.
 
 ## When this profile applies
@@ -18,8 +18,8 @@ On top of the root files and the docs tree ([bootstrap.md](../bootstrap.md)):
 
 1. Start from the published template variant `lsr-inertia`
    ([root-files.md](../root-files.md) explains how to read a `template-<variant>` repository).
-   It carries the RoadRunner and Docker setup, the `/up` health route, the Vite, Tailwind and
-   shadcn-vue frontend, strict static analysis, the network guard of the tests and a `Jenkinsfile` on
+   It carries the RoadRunner and Docker setup, the `/up` health route, the Vite and design-system
+   frontend (the components are copied into the project; Tailwind and shadcn-vue with the `tailwind-shadcn` addon), strict static analysis, the network guard of the tests and a `Jenkinsfile` on
    the `lsrPipeline` step; do not rebuild them by hand. The template ships no locks: run
    `composer install && pnpm install` and commit both locks right after creating the project.
 2. `esoul-guidelines init` detects `lsr/core`, `lsr/cqrs` and the Inertia packages; confirm the
@@ -36,7 +36,12 @@ On top of the root files and the docs tree ([bootstrap.md](../bootstrap.md)):
 
 ## Addons
 
-None: no addon declares `lsr-inertia`. The list is `addons/` of app-templates (README › Addons).
+| Addon | Variants | Adds |
+|---|---|---|
+| `design-system` | `lsr-inertia` | **Default**: the foundation CSS and the components, copied into the project; a new project has them already (token inventory, component map and stories by `esoul-design-system`). Conflicts with `tailwind-shadcn`. |
+| `tailwind-shadcn` | `lsr-inertia` | Opt-in: Tailwind 4 and shadcn-vue, for projects born before the addon and new ones that still want it (`bin/templates build lsr-inertia --addon=tailwind-shadcn`). Conflicts with `design-system`; the migration to `design-system` is `esoul-design-system` › `references/set-up.md`. |
+
+The list is `addons/` of app-templates (README › Addons).
 
 ## Development handover checklist
 

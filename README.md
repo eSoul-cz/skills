@@ -30,7 +30,7 @@ Code review and PR loop, testing, application documentation. Builds on the upstr
 
 ### 3. `project` - Optional project steps
 
-Project setup and updates, UAT, task creation, data and import work, mockups. Scope: user (installed for the person). Requires: `core`.
+Project setup and updates, UAT, task creation, data and import work, mockups, design-system work on the components copied into the project. Scope: user (installed for the person). Requires: `core`.
 
 - [`esoul-project-lifecycle`](skills/project/esoul-project-lifecycle/SKILL.md): Use when starting, onboarding or auditing an eSoul client project, after a client meeting or answers, or when writing an ADR, glossary term, design brief or plan - bootstrap or retrofit the repository, ingest podklady…
 - [`esoul-project-update`](skills/project/esoul-project-update/SKILL.md): Use to update an existing eSoul project: its eSoul setup (guidelines version and sources, `skills-lock.json`, retired skill names; references/setup.md), or a template-born project to the latest app-templates (applies…
@@ -40,6 +40,7 @@ Project setup and updates, UAT, task creation, data and import work, mockups. Sc
 - [`esoul-mockup-authoring`](skills/project/esoul-mockup-authoring/SKILL.md): Static mockup bundle for the eSoul mockups module: adapt a Pencil design or built HTML into a bundle, validate, preview locally, publish for client review, iterate on revision-bound feedback.
 - [`esoul-quality-gates`](skills/project/esoul-quality-gates/SKILL.md): Use to check the non-functional quality of a public website or the public part of an eSoul application at any time, not only before launch - Lighthouse and performance budgets, axe accessibility, link prefetch, security…
 - [`esoul-website-launch`](skills/project/esoul-website-launch/SKILL.md): Use when an eSoul public website, or an application with public pages, is about to go live, or when capturing the original-site and launched-site case-study snapshots (před and po).
+- [`esoul-design-system`](skills/project/esoul-design-system/SKILL.md): Use to build or change an eSoul frontend from a Pencil design on the project's own copy of the `design-system` addon: set up a project (a new one, or the migration from `tailwind-shadcn`), read the design into the token…
 
 ### 4. `helpers` - Optional helpers and tools
 
@@ -65,7 +66,8 @@ Installed from their source, never copied into this repository: mattpocock's eng
 - `vercel-labs/skills`: `find-skills`
 - Group `lsr` (named explicitly, or by `project init` for `framework/lsr`): `Heroyt/lsr-skills`: 23 skills
 - Group `i18n` (named explicitly, or by `project init` for `package/i18n`): `Heroyt/lsr-skills`: `lsr-text-catalog`, `lsr-localization`
-- Group `vue` (named explicitly, or by `project init` for `package/inertia-vue`): `vuejs-ai/skills`: `vue-best-practices`, `vue-debug-guides`, `create-adaptable-composable`; `unovue/shadcn-vue`: `shadcn-vue`
+- Group `vue` (named explicitly, or by `project init` for `package/inertia-vue`): `vuejs-ai/skills`: `vue-best-practices`, `vue-debug-guides`, `create-adaptable-composable`
+- Group `shadcn-vue` (also installed into a project by `project init` for `package/tailwind-shadcn` or when it has a `components.json`, if you can read the repository): `unovue/shadcn-vue`: `shadcn-vue`
 - Group `vue-options-api` (on request): `vuejs-ai/skills`: `vue-options-api-best-practices`
 - Group `laravel` (named explicitly, or by `project init` for `framework/laravel`): installed by Laravel Boost, not by the helper
 
@@ -75,7 +77,7 @@ Manifest of community skills eSoul found useful, split by tool, plus the optiona
 
 - Group `wordpress`: `sickn33/agentic-awesome-skills`: `wordpress`
 - Group `web`: `sickn33/agentic-awesome-skills`: `accessibility-compliance-accessibility-audit`; `AgriciDaniel/claude-seo`: `seo-schema`, `seo-technical`
-- Group `frontend`: `anthropics/skills`: `frontend-design`; `stareezy-1/frontend-architecture-skill`: `frontend-lighthouse`
+- Group `frontend`: `anthropics/skills`: `frontend-design`; `stareezy-1/frontend-architecture-skill`: `frontend-lighthouse`; `GoogleChrome/modern-web-guidance` (`v1.0.4`): `modern-web-guidance`
 - Group `data`: `sickn33/agentic-awesome-skills`: `sql-optimization-patterns`
 - Group `jenkins` (also installed into a project by `project init` when it has a `Jenkinsfile`, if you can read the repository): `eSoul-cz/jenkins-libraries` (private repository): `esoul-jenkins-libraries`
 - Group `matt-extra` (on request): `mattpocock/skills` (`v1.3.2`): 21 skills

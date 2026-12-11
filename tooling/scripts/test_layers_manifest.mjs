@@ -4,7 +4,7 @@ import { existsSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { test } from 'node:test';
-import { layerSources, loadManifest, validateManifest } from '../../lib/layers.mjs';
+import { groupsForGuidelineLayers, groupsForProjectFiles, layerSources, loadManifest, planInstall, resolveSelection, selectionGroups, validateManifest } from '../../lib/layers.mjs';
 
 const root = fileURLToPath(new URL('../..', import.meta.url));
 const manifest = loadManifest(join(root, 'layers.json'));
@@ -28,6 +28,40 @@ test('layers.json is valid and every own skill is in exactly one layer', () => {
     const layersOnDisk = Object.keys(skillsOnDisk()).sort();
     const ownLayers = Object.entries(manifest.layers).filter(([, layer]) => layer.skills?.length).map(([id]) => id).sort();
     assert.deepEqual(layersOnDisk, ownLayers, 'skills/ holds one folder per layer with own skills');
+});
+
+test('the shadcn-vue skill is installed only for projects on the tailwind-shadcn addon', () => {
+    const sourceRepos = (group) => layerSources(manifest, 'upstream-core', { group }).map((source) => source.repo);
+    assert.ok(!sourceRepos('vue').includes('unovue/shadcn-vue'), 'the vue group no longer carries it');
+    assert.deepEqual(sourceRepos('shadcn-vue'), ['unovue/shadcn-vue']);
+    // A project with the guideline layer of the addon gets the skill; the kit's and the neutral Vue projects do not.
+    assert.ok(groupsForGuidelineLayers(manifest, ['package/inertia-vue', 'package/tailwind-shadcn']).includes('upstream-core:shadcn-vue'));
+    for (const layers of [['package/inertia-vue'], ['package/inertia-vue', 'package/design-system'], ['framework/lsr']]) {
+        assert.ok(!groupsForGuidelineLayers(manifest, layers).includes('upstream-core:shadcn-vue'), layers.join(', '));
+    }
+    assert.ok(groupsForGuidelineLayers(manifest, ['package/inertia-vue']).includes('upstream-core:vue'));
+    // A project without the layer in its guidelines still has components.json.
+    const byFile = (present) => groupsForProjectFiles(manifest, (file) => present.includes(file)).map((entry) => entry.arg);
+    assert.ok(byFile(['components.json']).includes('upstream-core:shadcn-vue'));
+    assert.ok(!byFile(['Jenkinsfile', 'package.json']).includes('upstream-core:shadcn-vue'));
+});
+
+test('modern-web-guidance is a pinned user-level pick, installed with the frontend group and never offered to a project', () => {
+    const source = layerSources(manifest, 'upstream-picks', { group: 'frontend' }).find((entry) => entry.skills.includes('modern-web-guidance'));
+    assert.equal(source.repo, 'GoogleChrome/modern-web-guidance');
+    assert.match(source.ref, /^v\d+\.\d+\.\d+$/, 'pinned to a release tag like the other third-party sources');
+    assert.deepEqual(source.skills, ['modern-web-guidance']);
+    assert.notEqual(source.optional, true, 'installed with its group, like the other user-level picks');
+    assert.equal(manifest.layers['upstream-core'].groups['modern-web-guidance'], undefined, 'not a project group');
+    // No project layer detects it: `project init` never offers it, whatever the project's styling layer.
+    for (const layers of [['package/design-system'], ['package/tailwind-shadcn'], ['package/inertia-vue'], ['framework/astro']]) {
+        assert.ok(!groupsForGuidelineLayers(manifest, layers).some((arg) => arg.includes('modern-web-guidance') || arg === 'upstream-picks:frontend'), layers.join(', '));
+    }
+    const resolved = resolveSelection(manifest, ['upstream-picks:frontend'], { satisfied: new Set(), withRequires: true });
+    const group = selectionGroups(manifest, resolved, { scope: 'user' }).find((entry) => entry.group === 'frontend');
+    assert.deepEqual(group.skills.map((skill) => [skill.name, skill.selected]), [['frontend-design', true], ['frontend-lighthouse', true], ['modern-web-guidance', true]]);
+    const invocations = planInstall(manifest, resolved, { scope: 'user' });
+    assert.ok(invocations.some((invocation) => invocation.args.includes(`${source.repo}@${source.ref}`)));
 });
 
 test('the seven layers exist and upstream-core pins mattpocock/skills', () => {
@@ -114,7 +148,7 @@ test('upstream-picks lists only the reviewed picks and none of the dropped ones'
     assert.deepEqual(Object.keys(groups), ['wordpress', 'web', 'frontend', 'data', 'jenkins', 'matt-extra']);
     assert.deepEqual(skillsOf('wordpress'), ['wordpress']);
     assert.deepEqual(skillsOf('web'), ['accessibility-compliance-accessibility-audit', 'seo-schema', 'seo-technical']);
-    assert.deepEqual(skillsOf('frontend'), ['frontend-design', 'frontend-lighthouse']);
+    assert.deepEqual(skillsOf('frontend'), ['frontend-design', 'frontend-lighthouse', 'modern-web-guidance']);
     assert.deepEqual(skillsOf('data'), ['sql-optimization-patterns']);
     assert.deepEqual(skillsOf('jenkins'), ['esoul-jenkins-libraries']);
     const dropped = [

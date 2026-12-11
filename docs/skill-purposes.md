@@ -335,12 +335,14 @@ Verify the non-functional quality of a public eSoul website (or the public part 
 - An audit of a live site runs the AI-readiness checker on production.
 - The case-study capture needs an AI-readiness report of the original site (commands live in `esoul-website-launch`).
 - Planning or tasking AI slices needs the check ids, levels and the reference (crawlers, feeds, stack notes).
+- A frontend changes underneath a site (the move from `tailwind-shadcn` to the `design-system` addon) and the pull request needs before/after numbers: `compare-builds.mjs` (local, never CI).
 
 ### Coverage check
 - Missing coverage: the Lighthouse gate had no runner (prose only) → added `lighthouse-gate.mjs` with budgets, `--staging`, `--budget`. axe and prefetch have no script by design (axe belongs in the project's Playwright suite; prefetch is checked in the browser) → `gates.md` gives the spec snippet and the manual check.
 - Outside the purpose: the go-live procedure, evidence rule, DNS switch and case-study snapshots → `esoul-website-launch`. The rules themselves (crawling, sitemap, preview gate, security headers list) → guidelines; the skill only verifies and points at them.
 - Moved from lifecycle: AI-readiness core and reference, the `docs/ai-readiness.md` template, Lighthouse/axe/prefetch numbers (copied from `astro.md`, `company-rules.md`, `launch.md`).
 - Heavy content split off: crawler/stack/content/contested material is in `ai-readiness-reference.md`, loaded only on demand (LC-D3(b)).
+- The comparison of two builds is not a gate (it has no budget and blocks nothing): it reports deltas, so its numbers go to the pull request and `assets/compare/`, not to the run log of a gate.
 
 ### Verdict / open points
 Needed and distinct from launch: gates apply to applications and at any time; launch is a one-off procedure. Open: skill-side numbers (owner decision 1 in the change record), shared `web.mjs` with `esoul-website-launch` (decision 3), gates in CI templates (decision 4).
@@ -387,6 +389,29 @@ Builds, validates, locally previews and publishes a static mockup bundle for the
 
 ### Verdict / open points
 Keep; most mature of the three. Open: the dependence on the private application checkout (MK-D3, no decision in the ledger); the actual Pencil `execute` read API is documented by the Pencil MCP, not restated here, and could not be exercised in this environment (Pencil app not running) — verify `from-pencil.md` once against a live Pencil session.
+
+## `esoul-design-system` (project)
+
+
+### Purpose
+Carries a Pencil design into a frontend on the components of the `design-system` addon, which are copied into the project and owned by it (there is no component package): the agent reads the design through the Pencil MCP and writes the token inventory, `tokens.css`, the component map, edits to the components, own components and stories by hand, and a person reviews the result (ADR-0009 and the plan `docs/plan/design-system.md` of `eSoul-cz/esoul-infrastructure`).
+
+### Use cases
+- Set up a project, by one of two entries: a new project (the template already has the addon's files through the default addon `design-system`: check them, then read the design), or the migration from the opt-in `tailwind-shadcn` addon (remove that addon, apply `design-system` through `esoul-project-update`, carry out the migration steps of `docs/design-system/README.md`).
+- Read the design (variables and themes, components and variants, frames at 390 and 1440 px, screenshots) into `docs/design-system/tokens.md`, `tokens.css` and `components.md`.
+- Build pages from the design-system entry, own components (including a project's own interactive component, which follows the guideline's APG rules and gets a keyboard test and an axe scan, run locally with `test:a11y`) and stories; leave the CSS split to the bundler (one global entry, an optional entry for a section with its own page shell); edit the project's copy of a component instead of writing one-off CSS, record each deliberate deviation in `components.md`, and offer a general improvement back to app-templates; run stylelint, eslint, the type check and the Storybook build.
+- Hand over for review: side-by-side screenshots of stories and Pencil, and the checklist for the person.
+- Check drift after a design change and output a checklist, without editing from the diff.
+
+### Coverage check
+- Every rule lives in the guideline layer `package/design-system` (`frontend.md`, `testing.md`, `tools.md`); the skill holds the order of work, the completion criteria and the pointers, and restates none.
+- One skill with five branches, each a reference: the branches share the inventory and the map, and each has a distinct trigger inside one description (the same decision as for `esoul-project-lifecycle`).
+- Relations: `esoul-mockup-authoring` makes static review bundles before code exists and shares only the Pencil read; `modern-web-guidance` (GoogleChrome, a source of the group `frontend` of `upstream-picks`, pinned to a release tag; user scope, installed once for the person with `esoul-skills install upstream-picks:frontend`, never per project because it is large) is consulted when available, for native elements and CSS features, and the Baseline Widely rule of the guidelines wins over its newer suggestions; the third-party `shadcn-vue` skill no longer sits in the `vue` group: it is its own group `shadcn-vue`, installed only for projects with the layer `package/tailwind-shadcn` or a `components.json` (plan question Q6, resolved), so a project on `design-system` does not receive its advice, except one that still has a `components.json` (the migration removes that file with the Tailwind addon, set-up B2).
+- Fixes and new components of the addon reach a project as template changelog entries that `esoul-project-update` applies with its 3-way merge; the skill points there and does not restate it.
+- Not exercised: the Pencil `execute` read operations and the copied components do not exist in a runnable form yet; the pilot (plan slice P1) is the first run.
+
+### Verdict / open points
+Draft. Merges after the guideline layer is released (plan slice G1); projects can follow it once the template carries the addon's components. The variants have the `design-system` addon by default and `tailwind-shadcn` as the opt-in (Q1 and Q6 are decided); the migration of an existing project is manual.
 
 ## `gitmoji-commit` (helpers)
 

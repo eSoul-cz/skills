@@ -40,7 +40,7 @@
     },
     "project": {
       "title": "Optional project steps",
-      "description": "Project setup and updates, UAT, task creation, data and import work, mockups.",
+      "description": "Project setup and updates, UAT, task creation, data and import work, mockups, design-system work on the components copied into the project.",
       "scope": "user",
       "requires": [
         "core"
@@ -53,9 +53,13 @@
         "esoul-data",
         "esoul-mockup-authoring",
         "esoul-quality-gates",
-        "esoul-website-launch"
+        "esoul-website-launch",
+        "esoul-design-system"
       ],
       "skillRequires": {
+        "esoul-design-system": [
+          "esoul-project-update"
+        ],
         "esoul-website-launch": [
           "esoul-quality-gates"
         ]
@@ -198,7 +202,16 @@
                 "vue-debug-guides",
                 "create-adaptable-composable"
               ]
-            },
+            }
+          ]
+        },
+        "shadcn-vue": {
+          "default": false,
+          "detect": [
+            "package/tailwind-shadcn"
+          ],
+          "detectFile": "components.json",
+          "sources": [
             {
               "repo": "unovue/shadcn-vue",
               "skills": [
@@ -273,6 +286,13 @@
               "repo": "stareezy-1/frontend-architecture-skill",
               "skills": [
                 "frontend-lighthouse"
+              ]
+            },
+            {
+              "repo": "GoogleChrome/modern-web-guidance",
+              "ref": "v1.0.4",
+              "skills": [
+                "modern-web-guidance"
               ]
             }
           ]
