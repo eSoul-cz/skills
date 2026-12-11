@@ -124,7 +124,7 @@ When `esoul-guidelines.json` has a `sources` item whose `url` equals the addon's
 | Status | When |
 | --- | --- |
 | `applied` | delta merged without keeping the project side (a kept comment or formatting hunk, named in the commit body, does not count; neither does a component file skipped because the project deleted the component), migration actions done or listed under Deploy notes, including a decision the person was not present to give; also when everything was already present |
-| `conflict` | at least one file kept project code (anything beyond a comment or formatting) |
+| `conflict` | at least one file kept project code (anything beyond a comment or formatting); a file skipped as the project's own sample data, or under a declined `files` group, is skipped and not kept, so it does not count |
 | `skipped` | the entry was not applied (a decision the files depend on, secret, tool, remote action, breaking project customisation); reason recorded |
 | `not-applicable` | the entry does not touch the project (from the `notApplicable` list, empty delta) |
 
