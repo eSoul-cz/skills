@@ -52,13 +52,16 @@ mkdir -p "$TMP/fmt"
 show() { # <side> <path>: the file at a template commit; an addon side is a state directory (External addons, step 2), read as it is
   if [ -d "$1" ]; then cat "$1/$2"; else git -C "$TV" show "$1:$2"; fi
 }
-for side in "<from> base" "<to> theirs"; do set -- $side
-  show "$1" "<path>" | (cd "$PROJECT" && pnpm exec prettier --config <project config> --stdin-filepath "$PROJECT/<path>") > "$TMP/fmt/$2"
-done
-git merge-file -p "$PROJECT/<path>" "$TMP/fmt/base" "$TMP/fmt/theirs" > merged
+fmt() ( # <side> <path>: that side formatted by the project's Prettier; fails when the read or Prettier fails
+  set -o pipefail
+  show "$1" "$2" | (cd "$PROJECT" && pnpm exec prettier --config <project config> --stdin-filepath "$PROJECT/$2")
+)
+if fmt "<from>" "<path>" > "$TMP/fmt/base" && fmt "<to>" "<path>" > "$TMP/fmt/theirs"; then
+  git merge-file -p "$PROJECT/<path>" "$TMP/fmt/base" "$TMP/fmt/theirs" > merged
+fi
 ```
 
-Only the two sides are formatted; the project file stays as it is, and a file that Prettier does not format is merged as it is. Use the project's package manager for `prettier` when it is not `pnpm`. The same formatting, on copies, serves every comparison of "equals the base" above.
+When either side fails to format (a syntax error in the project's configuration, a file Prettier cannot parse), the redirect has left an empty or partial file: do not run `git merge-file` on it, which would hand back the project file as a clean result and drop the template's change. Treat the file as a conflict (the project side kept, the Prettier error named in the commit body). Only the two sides are formatted; the project file stays as it is, and a file that Prettier does not format is merged as it is. Use the project's package manager for `prettier` when it is not `pnpm`. The same formatting, on copies, serves every comparison of "equals the base" above.
 
 **Check the merged file against the template side, not only the exit status.** An exit 0 only says that no hunk overlapped. A change the project already applied by hand in another place (an import, a plugin entry, a config key) merges clean and lands twice. Diff the merged file with `theirs` (`git diff --no-index theirs merged`) and look at what the entry's delta added: a duplicate line (the same import or entry twice), or a second copy of the entry's change beside the project's own. Resolve such a hunk by keeping one copy, the project's, and say it in the commit body (`<path>: kept the project's existing <import|entry>, dropped the duplicate`).
 
