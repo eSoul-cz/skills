@@ -219,6 +219,9 @@ export async function hasLighthouse() {
     return Boolean((await importPackage('lighthouse')) && (await importPackage('chrome-launcher')));
 }
 
+/** The user agent of Lighthouse 12's desktop preset (`DESKTOP_USERAGENT` of `lighthouse/core/config/constants.js`), so a server that picks a page variant by user agent gets the variant of the official preset. Not `DESKTOP_UA`: other scripts of this folder keep that one. */
+const LIGHTHOUSE_DESKTOP_UA = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/136.0.0.0 Safari/537.36';
+
 /** Lighthouse's own desktop preset (same numbers as `lighthouse/core/config/desktop-config.js`), which cannot be imported by path from the cache. */
 export const LIGHTHOUSE_DESKTOP_CONFIG = {
     extends: 'lighthouse:default',
@@ -226,7 +229,7 @@ export const LIGHTHOUSE_DESKTOP_CONFIG = {
         formFactor: 'desktop',
         throttling: { rttMs: 40, throughputKbps: 10240, cpuSlowdownMultiplier: 1, requestLatencyMs: 0, downloadThroughputKbps: 0, uploadThroughputKbps: 0 },
         screenEmulation: { mobile: false, width: 1350, height: 940, deviceScaleFactor: 1, disabled: false },
-        emulatedUserAgent: DESKTOP_UA,
+        emulatedUserAgent: LIGHTHOUSE_DESKTOP_UA,
     },
 };
 
