@@ -12,6 +12,8 @@ components and the project's own components are all project code.
    ("Poznámka — …"). A frame whose component elements lack rows (layout and one-page structures need none)
    goes back to [read-the-design.md](read-the-design.md) §5 first.
 
+Without a Pencil design (a migration of a project that has none, `set-up.md` B4) the slice has no frames: name the pages to migrate instead and read each one's current markup in place of a frame, and the done condition below is about that page: every element traces to a row of `docs/design-system/components.md` (template rows included), to the layout classes or utilities, or to a structure used by that page only.
+
 Done when every element of every frame in the slice traces to a map row with a status, to the layout classes or utilities (stacks, rows, grids, centred columns, sidebar splits, general styling of one element), or to a structure used by that one page only, as [read-the-design.md](read-the-design.md) §5 leaves them out of the map.
 
 ## 2. Write the page
