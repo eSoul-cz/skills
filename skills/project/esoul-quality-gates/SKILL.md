@@ -32,8 +32,10 @@ reads the assets of a build behind a login (a Vite build directory) and any URL 
 | Compare two versions (before and after a frontend change) | sizes, markup, CSS complexity, Chrome style work, Lighthouse medians, build time | `scripts/compare-builds.mjs` | [compare.md](references/compare.md) |
 
 `web.mjs` in `scripts/` holds the helpers the scripts share; the case-study script of
-`esoul-website-launch` imports it too. The scripts are read-only: they write only the report
-folder given by `--out`. Install what is missing with the command that `<script> --check` prints.
+`esoul-website-launch` imports it too. The scripts leave the project alone and write only the report
+folder given by `--out`, with two opt-in exceptions of `compare-builds.mjs`: `--build-cmd-a` and
+`--build-cmd-b` run the project's build, which can rewrite its `dist` outside `--out`, and `--trace`
+interacts with the pages in Chrome. Install what is missing with the command that `<script> --check` prints.
 
 ## When to run
 

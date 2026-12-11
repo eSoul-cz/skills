@@ -18,30 +18,33 @@ without them that part is left out with a note, the rest is unchanged.
 ## Run
 
 ```bash
+CB=skills/project/esoul-quality-gates/scripts/compare-builds.mjs
+
 # two build directories, every page of both, five Lighthouse runs per page and form factor
-node skills/project/esoul-quality-gates/scripts/compare-builds.mjs \
-  --a ../before/dist --b ../after/dist --label-a "Tailwind" --label-b "Design system" \
-  --out assets/compare/<YYYY-MM-DD>
+node "$CB" --a ../before/dist --b ../after/dist --label-a "Tailwind" --label-b "Design system" \
+  --out assets/compare/2026-12-11
 
 # only the pages of a list (paths are read against each side's own base), with the build time recorded
-node .../compare-builds.mjs --a ../before/dist --b ../after/dist --urls pages.txt \
+node "$CB" --a ../before/dist --b ../after/dist --urls pages.txt \
   --build-cmd-a 'pnpm build' --build-cwd-a ../before --build-cmd-b 'pnpm build' --build-cwd-b ../after
 
 # two servers
-node .../compare-builds.mjs --a http://127.0.0.1:8101 --b http://127.0.0.1:8102 --urls pages.txt
+node "$CB" --a http://127.0.0.1:8101 --b http://127.0.0.1:8102 --urls pages.txt
 ```
+
+`--build-cmd-a` and `--build-cmd-b` run the project's own build, which can rewrite its `dist` outside `--out`; `--trace` interacts with the pages in Chrome. Everything else writes only the report folder.
 
 | Option | Meaning |
 |---|---|
 | `--a`, `--b` | A build directory, a URL, or a saved `report.json` (below). |
 | `--label-a`, `--label-b` | Names in the report (default: the directory name or the host). |
-| `--urls file` | One URL or path per line, as in the case-study `urls.txt`; one file lists the pages of both sides. Without it a directory contributes every `.html` file except 404 pages, a URL its own page. |
+| `--urls file` | One URL or path per line, as in the case-study `urls.txt`; one file lists the pages of both sides, and an entry names a page by its path and query read against each side's own base (an absolute URL of another origin is reduced to its path, so both sides never measure the same server). `/docs` and `/docs/` are one page, measured once. Without it a directory contributes every `.html` and `.htm` file except 404 pages, a URL its own page. |
 | `--runs N` | Lighthouse runs per page and form factor (default 5; the median is reported with the range of the runs). `0` skips Lighthouse. |
 | `--form mobile,desktop` | Form factors (default both). Mobile is Lighthouse's default emulation with simulated Slow 4G and 4x CPU; desktop is its desktop preset. |
 | `--serve-encoding br\|gzip\|identity` | How the built-in server answers Lighthouse (default `br`, as production serves). The static sizes do not depend on it. |
 | `--build-cmd-a`, `--build-cwd-a`, `--build-cmd-b`, `--build-cwd-b` | Run a build first and record its wall time. Start from a clean state for a fair number (`rm -rf dist .astro node_modules/.vite && pnpm build`). |
 | `--out dir`, `--json` | Report folder (default `./compare-builds-report`); `--json` prints `report.json` instead of the summary. |
-| `--trace` | Record a Chrome trace of every page (below): style and layout work, selector statistics, CSS coverage. Needs Playwright and Chrome. |
+| `--trace` | Record a Chrome trace of every page (below): style and layout work, selector statistics, CSS coverage. Needs Playwright and Chrome. When A and B have pages in common the trace runs for the paired pages only, as Lighthouse does; a page present on one side is measured statically but not traced. |
 | `--trace-runs N` | Trace runs per page (default `--runs`, or 5 with `--runs 0`); medians with the range of the runs. |
 | `--interact script.mjs` | Replace the built-in interactions by a script whose default export is `async ({ page, url }) => {}`; implies `--trace`. `--no-interact` skips the interactions. |
 | `--no-resize`, `--cpu-slowdown N` | Leave the resize out of the trace; throttle the CPU N times (default 1: the real CPU, no throttling). |
@@ -78,14 +81,19 @@ relative, A against B, not as field data.
 
 ## Read it
 
-- A mark in the last column: ✓ B is better, ✗ B is worse, = no change (under 1 % and under the
-  smallest meaningful step of the unit), ≈ a change inside the range of the runs (noise; set for the
-  runtime rows). Lower is better except scores.
+- A mark in the last column: ✓ B is better, ✗ B is worse, = no change (the change is under 1 % **or** under the
+  smallest meaningful step of the unit: either is enough, so 100 000 B to 100 500 B is `=` although it is more than 1 B),
+  ≈ a change inside the range of the runs (noise; set for the runtime rows). Lower is better except scores.
 - Compare like with like. The sample pages of two templates differ by what the templates ship;
   say so beside the numbers. Within one site the pages are the same content in both builds.
 - A Lighthouse value inside the range of the runs is noise. Take more runs before arguing it.
-- A page that failed to load, or a file a page references that is missing, is listed under the
-  tables and is not counted.
+- A page that failed to load is listed under "Pages only in A / B" at the end of the report with its error and is left out of
+  every mean. A file a page references that is missing (HTTP 404) is named in the notes above the tables; the page still
+  counts, and only that file is left out of its sums.
+- When the measurement conditions of A and B differ (the machine, Chrome, the throttling, the server encoding, the trace's CPU slowdown,
+  interactions or resize; each side keeps them, a saved side from its run), a note names them and the Lighthouse or trace rows
+  that depend on them show the values without a mark. When a stylesheet did not parse completely, the CSS complexity rows show no mark either:
+  a rule that is missing would read as an improvement.
 
 ## Read the CSS and style numbers
 
@@ -121,7 +129,7 @@ their own time (5.9 to 9.0 ms of Style + Layout for the same page), on the websi
 smaller one than a millisecond is not a finding. The traces run on the real CPU: Lighthouse's mobile numbers are *simulated* four
 times slower from a trace of a fast run, so its Style & Layout is a model of the same work, not a measurement of a slow
 device; ask `--cpu-slowdown 4` for a real throttled run. Never compare a trace made while another test suite or build ran.
-Coverage counts characters, not bytes, and rules a page does not exercise (hover, dialogs not opened, other viewports) as unused.
+Coverage counts characters, not bytes, of the style sheets Playwright captures: a `<style>` that a script inserts without a `sourceURL` is not captured, so a drop of the metric in B is no proof that the browser processed less CSS if B moved styles into such tags. Rules a page does not exercise (hover, dialogs not opened, other viewports) count as unused.
 
 ## Before and after a migration
 
@@ -129,15 +137,16 @@ Measure the *before* first and keep it. A run with only `--a` is a snapshot (no 
 `report.json` stands in for a side later, so the old build need not exist any more:
 
 ```bash
-node .../compare-builds.mjs --a ../site/dist --label-a "Before: Tailwind" --out assets/compare/before
+CB=skills/project/esoul-quality-gates/scripts/compare-builds.mjs
+node "$CB" --a ../site/dist --label-a "Before: Tailwind" --out assets/compare/before
 # ... migrate ...
-node .../compare-builds.mjs --a assets/compare/before/report.json --b ../site/dist --label-b "After: design system" \
+node "$CB" --a assets/compare/before/report.json --b ../site/dist --label-b "After: design system" \
   --out assets/compare/after
 ```
 
-`report.json#b` takes side B of a comparison report instead of A. The migration's pull request
-carries `report.md` of the comparison (`esoul-design-system`: `references/review-handover.md`).
-Commit the reports to the project's `assets/compare/<YYYY-MM-DD>/` as the other gates do.
+`report.json#b` takes side B of a comparison report instead of A. A comparison of two saved reports measures nothing, so it needs
+neither Chrome nor Lighthouse. The migration's pull request carries `report.md` of the comparison (`esoul-design-system`:
+`references/review-handover.md`). Commit the reports to the project's `assets/compare/<YYYY-MM-DD>/` as the other gates do.
 
 With `--trace` in the first run, the snapshot keeps the trace metrics and the slowest selectors, so the later comparison
 reads them back like the static ones.
