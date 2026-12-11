@@ -4,6 +4,10 @@ All notable changes to `eSoul-cz/skills` are recorded here. The format follows [
 
 ## Unreleased
 
+## 0.28.0 - 2026-12-11
+
+Minor release with the design-system workflow of [ADR-0009](https://github.com/eSoul-cz/esoul-infrastructure/blob/master/docs/adr/0009-own-component-library.md) (accepted 2026-12-11): the new skill `esoul-design-system`, the styling addons in `esoul-project-lifecycle` and `esoul-project-update`, and the build comparison in `esoul-quality-gates`. Needs `esoul-cz/guidelines` 0.10.0 for `package/design-system` and `package/tailwind-shadcn`. The npm helper `@esoul-cz/skills` goes to 0.3.0, because `layers.json` gains the groups `upstream-picks:frontend` (`modern-web-guidance`), `upstream-core:shadcn-vue` and `upstream-core:i18n`.
+
 ### Added
 
 - `esoul-quality-gates` › `scripts/compare-builds.mjs` and `references/compare.md`: compares two builds (directories served by a built-in localhost server, or localhost URLs) or one build with a saved `report.json`, A against B with the absolute and percentage delta: HTML, CSS and JS bytes (raw, gzip, brotli) and file counts, fonts and images, page transfer, DOM, class and `style=` statistics, Lighthouse medians per form factor (performance, vitals, byte weight, requests, unused CSS and JS), the build directory by type, Vite manifest entries and the build time. `report.md` leads with the biggest deltas; a run with only `--a` is a snapshot to use as the *before* later. `web.mjs` `runLighthouse` gains `formFactor` (desktop preset), `keepLhr` and a no-write mode. `esoul-design-system` › `review-handover.md`: a migration's pull request carries the comparison.
