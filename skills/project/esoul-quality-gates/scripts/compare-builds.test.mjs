@@ -524,3 +524,54 @@ test('--urls entries that differ only by origin are one page on a URL side', asy
         rmSync(dir, { recursive: true, force: true });
     }
 });
+
+test('--urls keeps an entry whose path starts with // on the origin of the side', async () => {
+    const server = createServer((req, res) => res.writeHead(200, { 'content-type': 'text/html' }).end('<!doctype html><title>x</title><p>x</p>'));
+    await new Promise((resolveListen) => server.listen(0, '127.0.0.1', resolveListen));
+    const dir = mkdtempSync(join(tmpdir(), 'cb-slashes-'));
+    try {
+        const origin = `http://127.0.0.1:${server.address().port}`;
+        writeFileSync(join(dir, 'urls.txt'), `${origin}//other.test/x?y=1\n`);
+        const result = await runCli(['--a', origin, '--urls', join(dir, 'urls.txt'), '--runs', '0', '--out', join(dir, 'out')]);
+        assert.equal(result.code, 0, result.stderr);
+        const report = JSON.parse(readFileSync(join(dir, 'out', 'report.json'), 'utf8'));
+        assert.deepEqual(report.data.a.pages.map((p) => p.url), [`${origin}//other.test/x?y=1`]);
+    } finally {
+        server.close();
+        rmSync(dir, { recursive: true, force: true });
+    }
+});
+
+test('the same build directory, or one inside the other, is refused with exit code 2', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'cb-dirs-'));
+    try {
+        mkdirSync(join(dir, 'dist', 'sub'), { recursive: true });
+        writeFileSync(join(dir, 'dist', 'index.html'), '<!doctype html><title>x</title>');
+        for (const [a, b] of [['dist', 'dist'], ['dist', 'dist/sub']]) {
+            const result = await runCli(['--a', join(dir, a), '--b', join(dir, b), '--runs', '0', '--out', join(dir, 'out')]);
+            assert.equal(result.code, 2, `${a} against ${b}`);
+            assert.match(result.stderr, /the same directory, or one inside the other/);
+        }
+    } finally {
+        rmSync(dir, { recursive: true, force: true });
+    }
+});
+
+test('--interact is not loaded when two saved reports are compared', async () => {
+    const server = createServer((req, res) => res.writeHead(200, { 'content-type': 'text/html' }).end('<!doctype html><title>x</title><p>x</p>'));
+    await new Promise((resolveListen) => server.listen(0, '127.0.0.1', resolveListen));
+    const dir = mkdtempSync(join(tmpdir(), 'cb-saved-'));
+    try {
+        const origin = `http://127.0.0.1:${server.address().port}`;
+        for (const name of ['one', 'two']) {
+            const snapshot = await runCli(['--a', origin, '--runs', '0', '--out', join(dir, name)]);
+            assert.equal(snapshot.code, 0, snapshot.stderr);
+        }
+        const result = await runCli(['--a', join(dir, 'one', 'report.json'), '--b', join(dir, 'two', 'report.json'), '--interact', join(dir, 'missing.mjs'), '--out', join(dir, 'out')]);
+        assert.equal(result.code, 0, result.stderr);
+        assert.doesNotMatch(result.stderr, /missing\.mjs/);
+    } finally {
+        server.close();
+        rmSync(dir, { recursive: true, force: true });
+    }
+});
