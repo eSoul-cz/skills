@@ -1,6 +1,8 @@
 // Self-test of compare-builds.mjs (no browser, loopback server only): node --test scripts/compare-builds.test.mjs
 import assert from 'node:assert/strict';
-import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { execFile } from 'node:child_process';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { createServer } from 'node:http';
 import { tmpdir } from 'node:os';
 import { basename, join } from 'node:path';
 import { test } from 'node:test';
@@ -498,4 +500,27 @@ test('buildReport of one side is a snapshot a later run can take as its A', () =
     const html = next.tables.find((t) => t.id === 'html').rows.find((r) => r.id === 'html.brotli');
     assert.deepEqual([html.a, html.b, html.pct], [100, 50, -50]);
     assert.match(renderMarkdown(next), /measured 2026-01-02/);
+});
+
+// The CLI against loopback servers only: --runs 0 needs neither Chrome nor Lighthouse.
+const CLI = join(import.meta.dirname, 'compare-builds.mjs');
+const runCli = (args) => new Promise((resolveRun) => {
+    execFile(process.execPath, [CLI, ...args], { encoding: 'utf8' }, (error, stdout, stderr) => resolveRun({ code: error ? error.code : 0, stdout, stderr }));
+});
+
+test('--urls entries that differ only by origin are one page on a URL side', async () => {
+    const server = createServer((req, res) => res.writeHead(200, { 'content-type': 'text/html' }).end('<!doctype html><title>x</title><p>x</p>'));
+    await new Promise((resolveListen) => server.listen(0, '127.0.0.1', resolveListen));
+    const dir = mkdtempSync(join(tmpdir(), 'cb-urls-'));
+    try {
+        const origin = `http://127.0.0.1:${server.address().port}`;
+        writeFileSync(join(dir, 'urls.txt'), 'http://a.test/x\nhttp://b.test/x\nhttp://a.test/y\n');
+        const result = await runCli(['--a', origin, '--urls', join(dir, 'urls.txt'), '--runs', '0', '--out', join(dir, 'out')]);
+        assert.equal(result.code, 0, result.stderr);
+        const report = JSON.parse(readFileSync(join(dir, 'out', 'report.json'), 'utf8'));
+        assert.deepEqual(report.data.a.pages.map((p) => p.key), ['/x', '/y']);
+    } finally {
+        server.close();
+        rmSync(dir, { recursive: true, force: true });
+    }
 });

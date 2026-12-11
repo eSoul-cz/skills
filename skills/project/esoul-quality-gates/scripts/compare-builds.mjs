@@ -1367,7 +1367,9 @@ async function prepareSide(name, target, o) {
     if (urlsFile) side.pages = parseUrlsFile(urlsFile, side.origin).map((e) => ({ url: onSide(e.url) }));
     else if (side.kind === 'dir') side.pages = discoverPages(side.dir).map((p) => ({ url: new URL(p, side.origin).href }));
     else side.pages = [{ url: new URL(target).href }];
-    side.pages = side.pages.map((p) => ({ ...p, key: pageKey(p.url) }));
+    // Entries of a shared list that differ only by origin are one page once read against this side's origin.
+    const seenUrls = new Set();
+    side.pages = side.pages.filter((p) => !seenUrls.has(p.url) && seenUrls.add(p.url)).map((p) => ({ ...p, key: pageKey(p.url) }));
     const exact = (p) => new URL(p.url).pathname + new URL(p.url).search;
     const counts = new Map();
     for (const p of side.pages) counts.set(p.key, (counts.get(p.key) ?? 0) + 1);
