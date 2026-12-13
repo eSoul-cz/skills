@@ -7,8 +7,11 @@ Rozhodnutí o hostingu a preview je [D-06](rozhodnuti.md#d-06-hosting-preview-an
 
 | Prostředí | Adresa | Větev nebo tag | Indexace | Přístup |
 |---|---|---|---|---|
-| Preview | {{STAGING_URL}} | TBD | `noindex` | basic auth |
+| Staging (preview) | {{STAGING_URL}} | TBD | `noindex` | basic auth |
 | Produkce | {{PRODUCTION_URL}} | TBD | po spuštění ano | veřejný |
+
+Produkce je samostatné nasazení: vlastní manifest, vlastní stack a nová tajemství. Data do ní
+přijdou záměrným importem nebo migrací, nikdy ze stagingu. Staging běží dál jako staging.
 
 ## Nasazení
 
@@ -132,8 +135,10 @@ Pořadí podle guidelinu `public-website.md`; v témže nasazení se nemění ni
 
 - [ ] Snímek původního webu „před“ existuje v `assets/case-study/pred/` (poslední možnost před
   přepnutím); soubor URL se použije znovu pro „po“. Bez původního webu bod škrtni.
+- [ ] Produkční nasazení existuje jako samostatný stack (vlastní manifest, nová tajemství), data
+  v něm jsou ze záměrného importu nebo migrace, ne ze stagingu.
 - [ ] DNS a TLS připravené, rollback popsaný a vyzkoušený.
-- [ ] Vypnutý basic auth.
+- [ ] Vypnutý basic auth na produkčním nasazení (staging ho má dál).
 - [ ] Vypnutý přepínač preview (`noindex` v hlavičce, meta i build proměnná; `robots.txt` s
   `Allow: /` a odkazem na sitemap).
 - [ ] Nasazeno; po nasazení ověřené hlavičky odpovědí, `robots.txt`, sitemap a indexovatelnost.

@@ -29,8 +29,12 @@ imports its `scripts/web.mjs`. When it is missing, stop and name it.
   `assets/templates/docs/nasazeni.md` (the light tier gets it at bootstrap; a full-tier project at launch
   preparation, with its links pointing at ADRs and the plan). `references/launch.md` is the
   procedure; neither list is copied into the other.
-- **Launch order is the guideline's.** Remove basic auth, turn the preview switch off, deploy, then
-  verify headers, `robots.txt`, the sitemap and indexability; nothing else changes in that deploy.
+- **Production is a deployment of its own** (`deployment.md` › Environments and releases): its
+  own manifest, stack and fresh secrets, with data from a deliberate import or migration, set up
+  before the switch. The staging stack keeps running as staging, with its preview gate.
+- **Launch order is the guideline's.** On the production stack: remove basic auth, turn the
+  preview switch off, deploy, then verify headers, `robots.txt`, the sitemap and indexability;
+  nothing else changes in that deploy.
 - **Evidence for every box**, and a failing gate is fixed or approved as a deviation by the project
   lead with its reason, never quietly ticked.
 - **The switch is the project lead's call.** Prepare, verify and report; remove authentication,

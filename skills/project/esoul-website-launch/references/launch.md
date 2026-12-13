@@ -18,7 +18,9 @@ the checklist (AI readiness: the Exceptions table of `docs/ai-readiness.md`).
 1. **Prepare the checklist.** `docs/nasazeni.md` exists (copy `assets/templates/docs/nasazeni.md` when it
    is missing; a full-tier project points its links at ADRs and the plan instead of the light-tier
    documents). Fill the environment, deployment, DNS and backup sections; the hosting and preview
-   decision is recorded in the decision register.
+   decision is recorded in the decision register. The environment section names two stacks:
+   staging, and production as a new deployment with its own manifest, fresh secrets and data from
+   a deliberate import or migration (`deployment.md` › Environments and releases).
 2. **Hand over the redirects.** The redirect list of the sitemap and meta document goes into the
    pull request's deploy notes so devops can apply it (`public-website.md`, Redirects).
 3. **Run the gates on staging.** Skill `esoul-quality-gates`: Lighthouse with `--staging`, axe,
@@ -27,10 +29,10 @@ the checklist (AI readiness: the Exceptions table of `docs/ai-readiness.md`).
 4. **Get acceptance.** The client accepts the site on the preview; the date is recorded.
 5. **Take the last "před" snapshot.** While the old site still answers, per
    [case-study.md](case-study.md). With no original site there is nothing to capture.
-6. **Switch**, in the order of `public-website.md` › Preview gate: remove basic auth, turn the
-   preview switch off, deploy, then verify the response headers, `robots.txt`, the sitemap and
-   indexability. Nothing else changes in that deploy. DNS, TLS and the rollback follow the
-   hosting plan of the project (checklist section Přepnutí).
+6. **Switch** the production stack, in the order of `public-website.md` › Preview gate: remove
+   basic auth, turn the preview switch off, deploy, then verify the response headers, `robots.txt`,
+   the sitemap and indexability. Nothing else changes in that deploy. DNS, TLS and the rollback
+   follow the hosting plan of the project (checklist section Přepnutí). Staging keeps its gate.
 7. **Run the gates on production right away.** The same gates without `--staging` (SEO counts now),
    plus the 301 and 410 checks against production. A failing `must` of the AI-readiness checker or a
    missed budget is a launch defect: fix it or record the approved deviation.
