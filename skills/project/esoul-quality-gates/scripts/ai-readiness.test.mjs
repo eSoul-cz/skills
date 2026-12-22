@@ -372,6 +372,14 @@ test('feeds: Zboží, Heureka, Google and duplicate IDs', () => {
     assert.match(validateFeed('google', '<rss><item>').problems[0], /XML/);
 });
 
+test('feeds: Google accepts title, link and description in the g: namespace', () => {
+    const item = (fields) => `<rss xmlns:g="http://base.google.com/ns/1.0"><channel><item><g:id>1</g:id>${fields}<g:price>1 CZK</g:price><g:availability>in stock</g:availability><g:image_link>i</g:image_link></item></channel></rss>`;
+    assert.deepEqual(validateFeed('google', item('<g:title>t</g:title><g:link>https://a.cz/p</g:link><g:description>d</g:description>')).problems, []);
+    assert.deepEqual(validateFeed('google', item('<g:title><![CDATA[t]]></g:title><link>https://a.cz/p</link>')).problems, []);
+    assert.deepEqual(validateFeed('google', item('<g:link>https://a.cz/p</g:link>')).problems, ['title is missing in 1 items (e.g. no. 1)']);
+    assert.deepEqual(validateFeed('google', item('<g:title>t</g:title>')).problems, ['link is missing in 1 items (e.g. no. 1)']);
+});
+
 test('sitemap: lastmod, index and well-formed XML', () => {
     const { type, entries } = parseSitemapEntries('<urlset><url><loc>https://a.cz/</loc><lastmod>2026-01-01</lastmod></url><url><loc>https://a.cz/x</loc></url></urlset>');
     assert.equal(type, 'urlset');
