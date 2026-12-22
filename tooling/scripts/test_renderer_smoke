@@ -15,6 +15,14 @@ if ! docker info >/dev/null 2>&1; then
     echo "ERROR: Docker is installed but the daemon is unavailable." >&2
     exit 1
 fi
+# Rootless Docker maps the container's root to the invoking user and every
+# other container UID to a subordinate ID without access to the fixture.
+container_user="$(id -u):$(id -g)"
+if docker info --format '{{range .SecurityOptions}}{{println .}}{{end}}' 2>/dev/null |
+    grep -qx 'name=rootless'
+then
+    container_user=0:0
+fi
 
 smoke_root=$(mktemp -d "${TMPDIR:-/tmp}/documentation-renderer-smoke.XXXXXX")
 build_context=$(mktemp -d "${TMPDIR:-/tmp}/documentation-renderer-context.XXXXXX")
@@ -88,7 +96,7 @@ do
         --env DOC_COMMIT=smoke-test \
         --env DOC_GENERATED_AT="2026-01-01 00:00 UTC" \
         --platform "${platform}" \
-        --user "$(id -u):$(id -g)" \
+        --user "${container_user}" \
         --volume "${smoke_root}:/workspace:ro" \
         --volume "${smoke_root}/docs/pdf:/workspace/docs/pdf:rw" \
         --volume "${smoke_root}/docs/.documentation-work:/workspace/docs/.documentation-work:rw" \
@@ -106,6 +114,7 @@ docker run \
     --memory-swap 512m \
     --network none \
     --platform "${platform}" \
+    --user "${container_user}" \
     --volume "${smoke_root}:/workspace:ro" \
     --entrypoint /bin/sh \
     "${renderer_image}" \

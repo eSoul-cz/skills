@@ -9,6 +9,7 @@ Release notes of the documentation tool (`docs/documentation`, the renderer imag
 ### Fixed
 
 - Files in the renderer and installer images are readable by any user (`0644`, directories and executables `0755`), so `install.sh` and `build` work with the host user's UID on Linux instead of failing with "permission denied" on `/opt/documentation-tools`. Configuration schema remains 1.
+- With rootless Docker, `install.sh`, `build`, `validate` and the other wrapper commands run the containers as the container's root, which rootless Docker maps to the invoking user, so they can read and write the project; before, the container user was a subordinate ID and failed with "permission denied".
 
 ## 0.6.8 - 2026-11-24
 

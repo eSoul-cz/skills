@@ -89,6 +89,14 @@ if ! docker info >/dev/null 2>&1; then
     echo "ERROR: Docker is installed but the daemon is unavailable." >&2
     exit 1
 fi
+# Rootless Docker maps the container's root to the invoking user and every
+# other container UID to a subordinate ID without access to the project.
+container_user="$(id -u):$(id -g)"
+if docker info --format '{{range .SecurityOptions}}{{println .}}{{end}}' 2>/dev/null |
+    grep -qx 'name=rootless'
+then
+    container_user=0:0
+fi
 
 # Only the integration suite may redirect the manifest to a local fixture. The
 # production path cannot override the release record or either trusted image.
@@ -235,7 +243,7 @@ set -- docker run \
     --security-opt no-new-privileges \
     --pids-limit 64 \
     --network none \
-    --user "$(id -u):$(id -g)" \
+    --user "${container_user}" \
     --volume "${PROJECT_ROOT}:/project:${project_mount_mode}" \
     "${INSTALLER_IMAGE}"
 if [ "${upgrade}" -eq 1 ]; then
