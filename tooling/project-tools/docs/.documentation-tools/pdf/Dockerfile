@@ -91,7 +91,8 @@ COPY header.tex mermaid-config.json /opt/documentation-tools/
 
 ARG DOC_UID=1000
 ARG DOC_GID=1000
-RUN chmod 0644 /usr/local/share/fonts/esoul/*.ttf /usr/local/share/licenses/esoul-fonts/*.txt \
+RUN chmod -R a+rX /opt/documentation-tools \
+    && chmod 0644 /usr/local/share/fonts/esoul/*.ttf /usr/local/share/licenses/esoul-fonts/*.txt \
     && fc-cache --force \
     && mkdir -p /workspace \
     && chown "${DOC_UID}:${DOC_GID}" /workspace

@@ -17,12 +17,17 @@ if ! docker info >/dev/null 2>&1; then
 fi
 
 smoke_root=$(mktemp -d "${TMPDIR:-/tmp}/documentation-renderer-smoke.XXXXXX")
+build_context=$(mktemp -d "${TMPDIR:-/tmp}/documentation-renderer-context.XXXXXX")
 cleanup() {
-    rm -rf "${smoke_root}"
+    rm -rf "${smoke_root}" "${build_context}"
 }
 trap cleanup EXIT HUP INT TERM
 
 cp -R "${FIXTURE_ROOT}/." "${smoke_root}/"
+# A checkout under a restrictive umask has owner-only files; the image must
+# still be readable by the host user the wrapper runs it as.
+cp -R "${TOOLS_ROOT}/." "${build_context}/"
+chmod -R go-rwx "${build_context}"
 mkdir -p \
     "${smoke_root}/docs/pdf" \
     "${smoke_root}/docs/.documentation-work"
@@ -35,9 +40,29 @@ docker build \
     --platform "${platform}" \
     --build-arg "DOC_UID=$(id -u)" \
     --build-arg "DOC_GID=$(id -g)" \
-    --file "${TOOLS_ROOT}/Dockerfile" \
+    --file "${build_context}/Dockerfile" \
     --tag "${renderer_image}" \
-    "${TOOLS_ROOT}"
+    "${build_context}"
+
+foreign_uid=$(($(id -u) + 1))
+docker run \
+    --rm \
+    --read-only \
+    --cap-drop ALL \
+    --security-opt no-new-privileges \
+    --network none \
+    --platform "${platform}" \
+    --user "${foreign_uid}:${foreign_uid}" \
+    --entrypoint /bin/sh \
+    "${renderer_image}" \
+    -c '
+        cat /opt/documentation-tools/header.tex >/dev/null || exit 1
+        inaccessible=$(find /opt/documentation-tools \( ! -readable -o -type d ! -executable \) -print) || exit 1
+        if [ -n "${inaccessible}" ]; then
+            printf "ERROR: Not readable by a foreign UID:\n%s\n" "${inaccessible}" >&2
+            exit 1
+        fi
+    '
 
 for config in \
     docs/documentation.toml \

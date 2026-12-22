@@ -25,7 +25,8 @@ RUN printf '%s\n' "${DOCUMENTATION_TOOLS_VERSION}" | grep -Eq '^[0-9]+\.[0-9]+\.
         --asset-root /fixture/tooling/project-tools \
         --profile remote \
         /out/project-tools \
-    && rm /out/project-tools/docs/.documentation-tools/managed-files.json
+    && rm /out/project-tools/docs/.documentation-tools/managed-files.json \
+    && chmod -R a+rX /out /fixture/tooling/project-templates/docs/documentation.toml
 
 FROM scratch
 

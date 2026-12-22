@@ -15,23 +15,44 @@ installer_image="documentation-tools-installer:${version}-bootstrap-test"
 renderer_digest=$(printf '%064d' 0 | tr '0' 'a')
 renderer_pin="registry.example/documentation-tools@sha256:${renderer_digest}"
 project_root=$(mktemp -d "${TMPDIR:-/tmp}/documentation-bootstrap.XXXXXX")
+build_context=$(mktemp -d "${TMPDIR:-/tmp}/documentation-bootstrap-context.XXXXXX")
 container_id=
 
 cleanup() {
     if [ -n "${container_id}" ]; then
         docker rm --force "${container_id}" >/dev/null 2>&1 || true
     fi
-    rm -rf "${project_root}"
+    rm -rf "${project_root}" "${build_context}"
     docker image rm "${installer_image}" >/dev/null 2>&1 || true
 }
 trap cleanup EXIT HUP INT TERM
 
 git -C "${project_root}" init --quiet
+# A checkout under a restrictive umask has owner-only files; the installer
+# still runs as the host user and must read its own assets.
+cp -R "${REPOSITORY_ROOT}/install.sh" "${REPOSITORY_ROOT}/tooling" "${REPOSITORY_ROOT}/.dockerignore" "${build_context}/"
+chmod -R go-rwx "${build_context}"
 docker build \
     --build-arg "DOCUMENTATION_TOOLS_VERSION=${version}" \
-    --file "${REPOSITORY_ROOT}/tooling/install-project-tools/Dockerfile" \
+    --file "${build_context}/tooling/install-project-tools/Dockerfile" \
     --tag "${installer_image}" \
-    "${REPOSITORY_ROOT}"
+    "${build_context}"
+
+foreign_uid=$(($(id -u) + 1))
+docker run \
+    --rm \
+    --read-only \
+    --cap-drop ALL \
+    --security-opt no-new-privileges \
+    --network none \
+    --user "${foreign_uid}:${foreign_uid}" \
+    --tmpfs "/project:rw,uid=${foreign_uid},gid=${foreign_uid}" \
+    "${installer_image}" \
+    --profile remote \
+    --config-template /opt/documentation-tools/documentation.toml \
+    --renderer-image "${renderer_pin}" \
+    /project
+
 installer_image_id=$(docker image inspect --format '{{.Id}}' "${installer_image}")
 release_manifest="${project_root}/bootstrap-release.env"
 {
