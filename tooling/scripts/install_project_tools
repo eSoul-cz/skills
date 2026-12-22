@@ -57,6 +57,14 @@ if ! docker info >/dev/null 2>&1; then
     echo "ERROR: Docker is installed but the daemon is unavailable." >&2
     exit 1
 fi
+# Rootless Docker maps the container's root to the invoking user and every
+# other container UID to a subordinate ID without access to the project.
+container_user="$(id -u):$(id -g)"
+if docker info --format '{{range .SecurityOptions}}{{println .}}{{end}}' 2>/dev/null |
+    grep -qx 'name=rootless'
+then
+    container_user=0:0
+fi
 
 version=$("${VERSION_TOOL}")
 installer_image="esoul-documentation-installer:${version}"
@@ -86,7 +94,7 @@ set -- docker run \
     --security-opt no-new-privileges \
     --pids-limit 64 \
     --network none \
-    --user "$(id -u):$(id -g)" \
+    --user "${container_user}" \
     --volume "${TOOLING_ROOT}:/tooling:ro" \
     --volume "${version_file}:/tooling/project-tools/docs/.documentation-tools/VERSION:ro" \
     --volume "${PROJECT_ROOT}:/project:${project_mount_mode}" \
