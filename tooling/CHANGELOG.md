@@ -4,6 +4,12 @@ Release notes of the documentation tool (`docs/documentation`, the renderer imag
 
 ## Unreleased
 
+## 0.6.9 - 2026-12-22
+
+### Fixed
+
+- Files in the renderer and installer images are readable by any user (`0644`, directories and executables `0755`), so `install.sh` and `build` work with the host user's UID on Linux instead of failing with "permission denied" on `/opt/documentation-tools`. Configuration schema remains 1.
+
 ## 0.6.8 - 2026-11-24
 
 ### Added
