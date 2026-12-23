@@ -64,7 +64,7 @@ A release is a semantic Git tag `x.y.z` on a green master commit. The tag and it
 
 **Release notes.** [CHANGELOG.md](CHANGELOG.md) is the single source. Keep a Changelog layout: `## Unreleased` on top, released versions as `## x.y.z - YYYY-MM-DD` below it, bullets under `### Added`, `### Changed`, `### Fixed`, `### Removed`. Jenkins reads the section of the tag version as the release notes (`UPGRADE_NOTES` in `release.env`) with `tooling/scripts/release_notes.mjs <x.y.z>`, which prints the section as the one printable-ASCII line of at most 1024 characters that the release metadata accepts and fails the tag build when the section is missing, empty, too long or not ASCII; the Jenkinsfile carries no release text. Run the script on the section before tagging. To release: rename `## Unreleased` to `## x.y.z - <date>`, add a fresh empty `## Unreleased`, commit, merge, then tag.
 
-**Pipeline** (root `Jenkinsfile`, tag build on a general node with a 120-minute limit):
+**Pipeline** (root `Jenkinsfile`, tag build on a Linux general node (`general && linux`, where the release tools are installed) with a 120-minute limit):
 
 1. run the Docker-first renderer, visual-regression and bootstrap-installer tests;
 2. require the semantic version to be an existing Git tag on the build commit before publication starts (`requireExistingTag: true`; push the tag before the tag build);
