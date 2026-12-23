@@ -13,8 +13,9 @@ pipeline {
 	// or on a general one, and has to end within the 15 minutes that node allows. A tag build
 	// publishes the multi-arch images and waits for the image builders, and a build of the
 	// default branch (the weekly scheduled build runs every stage there), so both stay on a
-	// general node with a long limit.
-	agent { label((env.TAG_NAME || env.BRANCH_NAME == 'master') ? 'general' : 'quick || general') }
+	// general node with a long limit. A tag build also needs the release tools (Cosign, Syft,
+	// GitHub CLI, Trivy), which only the Linux general agents have.
+	agent { label(env.TAG_NAME ? 'general && linux' : (env.BRANCH_NAME == 'master' ? 'general' : 'quick || general')) }
 
 	// The full run every Monday morning on the default branch: every test group and the upstream release check.
 	triggers {
