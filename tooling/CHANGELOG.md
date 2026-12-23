@@ -4,6 +4,19 @@ Release notes of the documentation tool (`docs/documentation`, the renderer imag
 
 ## Unreleased
 
+## 0.6.10 - 2026-12-23
+
+Publishes the fixes of 0.6.9, which was tagged but never released. Configuration schema remains 1.
+
+### Fixed
+
+- Files in the renderer and installer images are readable by any user, so `install.sh` and `build` no longer fail with "permission denied" on `/opt/documentation-tools` under the host user's UID.
+- Under rootless Docker, `install.sh` and the wrapper commands run the containers as the invoking user and can read and write the project.
+
+### Changed
+
+- Release artifacts are signed with a new Cosign key: verify 0.6.10 and later with the `cosign.pub` of this release, not that of 0.6.8 or earlier.
+
 ## 0.6.9 - 2026-12-22
 
 ### Fixed
