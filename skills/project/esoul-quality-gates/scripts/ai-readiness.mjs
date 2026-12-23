@@ -502,7 +502,10 @@ const FEED_SPECS = {
     heureka: { item: 'SHOPITEM', required: ['ITEM_ID', 'PRODUCTNAME', 'URL', 'IMGURL', 'PRICE_VAT', 'CATEGORYTEXT', 'DELIVERY_DATE'] },
     google: { required: ['g:id', 'title', 'link', 'g:price', 'g:availability', 'g:image_link'] },
 };
-const hasField = (block, name) => (name === 'link' ? /<link\b[^>]*(?:href=|>[^<]*\S)/i.test(block) : new RegExp(`<${name}\\b[^>]*>\\s*(?:<!\\[CDATA\\[)?\\s*\\S`, 'i').test(block));
+const hasElement = (block, name) => (name === 'link' ? /<link\b[^>]*(?:href=|>[^<]*\S)/i.test(block) : new RegExp(`<${name}\\b[^>]*>\\s*(?:<!\\[CDATA\\[)?\\s*\\S`, 'i').test(block));
+// Google Merchant Center reads the RSS 2.0 elements title, link and description with or without the g: prefix.
+const GOOGLE_PLAIN_OR_PREFIXED = new Set(['title', 'link', 'description']);
+const hasField = (block, name, kind) => hasElement(block, name) || (kind === 'google' && GOOGLE_PLAIN_OR_PREFIXED.has(name) && hasElement(block, `g:${name}`));
 
 /** Validates one feed document: { items, problems[] }. */
 export function validateFeed(kind, xml) {
@@ -524,7 +527,7 @@ export function validateFeed(kind, xml) {
     const missing = new Map();
     const ids = new Map();
     blocks.forEach((b, i) => {
-        for (const f of spec.required) if (!hasField(b, f)) missing.set(f, [...(missing.get(f) ?? []), i + 1]);
+        for (const f of spec.required) if (!hasField(b, f, kind)) missing.set(f, [...(missing.get(f) ?? []), i + 1]);
         const id = /<(?:ITEM_ID|g:id)\b[^>]*>\s*(?:<!\[CDATA\[)?\s*([^<\]\s][^<\]]*?)\s*(?:\]\]>)?\s*<\//i.exec(b)?.[1];
         if (id) ids.set(id, (ids.get(id) ?? 0) + 1);
     });

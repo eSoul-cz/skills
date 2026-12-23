@@ -8,6 +8,10 @@ All notable changes to `eSoul-cz/skills` are recorded here. The format follows [
 
 - `esoul-website-launch` › `SKILL.md`, `references/launch.md`, `assets/templates/docs/nasazeni.md`: production is a deployment of its own (owner's decision, 2026-12-13; `esoul-cz/guidelines` › `general/deployment.md` › Environments and releases): its own manifest, stack and fresh secrets, with data from a deliberate import or migration, never the staging stack turned into production. The switch happens on the production stack and staging keeps its preview gate; the launch checklist names both stacks and gains a box for the production deployment.
 
+### Fixed
+
+- `esoul-quality-gates` › `scripts/ai-readiness.mjs`, check `feeds`: a Google feed may write `title`, `link` and `description` in the Google namespace (`<g:title>`, `<g:link>`, `<g:description>`), as Google Merchant Center accepts both forms; such a feed no longer fails with "title is missing" and "link is missing". An item without a title or a link in either form still fails ([#52](https://github.com/eSoul-cz/skills/issues/52)).
+
 ## 0.28.0 - 2026-12-11
 
 Minor release with the design-system workflow of [ADR-0009](https://github.com/eSoul-cz/esoul-infrastructure/blob/master/docs/adr/0009-own-component-library.md) (accepted 2026-12-11): the new skill `esoul-design-system`, the styling addons in `esoul-project-lifecycle` and `esoul-project-update`, and the build comparison in `esoul-quality-gates`. Needs `esoul-cz/guidelines` 0.10.0 for `package/design-system` and `package/tailwind-shadcn`. The npm helper `@esoul-cz/skills` goes to 0.3.0, because `layers.json` gains the groups `upstream-picks:frontend` (`modern-web-guidance`), `upstream-core:shadcn-vue` and `upstream-core:i18n`.
