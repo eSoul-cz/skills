@@ -7,6 +7,7 @@ All notable changes to `eSoul-cz/skills` are recorded here. The format follows [
 ### Changed
 
 - `esoul-website-launch` › `SKILL.md`, `references/launch.md`, `assets/templates/docs/nasazeni.md`: production is a deployment of its own (owner's decision, 2026-12-13; `esoul-cz/guidelines` › `general/deployment.md` › Environments and releases): its own manifest, stack and fresh secrets, with data from a deliberate import or migration, never the staging stack turned into production. The switch happens on the production stack and staging keeps its preview gate; the launch checklist names both stacks and gains a box for the production deployment.
+- Playwright never runs in Jenkins or another CI (owner's decision, 2026-12-31: "I'm against running playwright in Jenkins."); the specs run locally before the review: `esoul-quality-gates` › `SKILL.md`, `references/gates.md` (Lighthouse budgets stay in CI); `esoul-website-launch` › `assets/templates/docs/nasazeni.md`; `esoul-testing` › run levels (Playwright in L2, not in CI or a Jenkins schedule); `esoul-uat` › `references/gdoc.md`; `esoul-workflow` › `references/web.md`; `esoul-project-lifecycle` › `references/audit.md`, `references/stacks/new-stack.md`, the light `sitemap-a-meta.md` template.
 
 ### Fixed
 

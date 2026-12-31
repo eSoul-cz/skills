@@ -41,9 +41,10 @@ interacts with the pages in Chrome. Install what is missing with the command tha
 
 - **Any time on a preview or production**, as a self-check while building and when a slice touches
   markup, assets, headers or deployment. Run the gate that matches the change, not all of them.
-- **In CI** where the project has it: Lighthouse budgets and axe in the Playwright suite belong
-  in the pipeline once the project has a deployable preview; the Astro `Checks` stage already runs
-  the console-error and SEO specs.
+- **Before the review**, on the author's machine: the project's Playwright specs (console errors,
+  SEO, axe). Playwright never runs in Jenkins or another CI.
+- **In CI** where the project has it: Lighthouse budgets belong in the pipeline once the project
+  has a deployable preview.
 - **Before launch** every gate is mandatory: `esoul-website-launch` orders them (staging before the
   switch, production right after it). Reports go to `assets/<gate>/<YYYY-MM-DD>/`, for example
   `assets/lighthouse/<YYYY-MM-DD>/` and `assets/ai-readiness/<YYYY-MM-DD>/`, and the result to the

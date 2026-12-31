@@ -28,7 +28,8 @@ push do TBD
 ```
 
 <!-- optional: Astro. Stage Checks je povinná a její kroky jsou v guidelinu `framework/astro`
-     `tools.md`. Lighthouse rozpočty a axe jsou doporučené v CI a povinné před spuštěním
+     `tools.md`. Lighthouse rozpočty jsou doporučené v CI; Playwright (smoke, SEO, axe) se pouští
+     lokálně před review, nikdy v Jenkins. Lighthouse i axe jsou povinné před spuštěním
      (skill `esoul-quality-gates`). -->
 
 ## Konfigurace a proměnné prostředí

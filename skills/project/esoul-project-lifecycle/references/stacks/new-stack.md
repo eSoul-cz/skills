@@ -61,8 +61,8 @@ Each item must end in a concrete section of the project's own documentation. Do 
 - [ ] Static analysis at the strictest practical level, formatter check, linter, type check,
       unit tests, build. Each listed with its exact command.
 - [ ] Jenkins stages on the shared libraries (`dockerHelpers`, `testing`, `deploy`) running the
-      same commands plus `esoul-guidelines check`; image tags pinned, not `lts`;
-      `GIT_LFS_SKIP_SMUDGE=1`.
+      same commands, except Playwright (local only, never in Jenkins), plus `esoul-guidelines check`;
+      image tags pinned, not `lts`; `GIT_LFS_SKIP_SMUDGE=1`.
 - [ ] Which gates are CI-required and which are local diagnostics (mutation testing,
       Lighthouse before launch, …).
 - [ ] Ruleset on `main`: required check `Jenkins`, one human approval, squash merge only.

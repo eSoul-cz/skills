@@ -53,9 +53,9 @@ Not installed: same fallback as above.
 |---|---|---|---|
 | **L0 edit** | while changing code | the stack's formatter on changed files; the one test file or filter of the behaviour being changed | the author |
 | **L1 slice** | a slice is done, before its commit | the test directories of the touched area and the project's static analysis (`tools.md`) | the author |
-| **L2 revision** | once per tree that will be pushed | the whole suite, static analysis, lint, typecheck, build | the orchestrator, through a test-runner subagent when the harness offers one (`esoul-model-routing`), otherwise yourself with only failures printed |
-| **L3 CI** | every push | the same read-only commands as L2 | Jenkins |
-| **L4 scheduled** | nightly, weekly or before a release | groups `db-engine` (production engine), `sandbox`, `quarantine`, E2E and UAT sweeps | Jenkins schedule or a dedicated session |
+| **L2 revision** | once per tree that will be pushed | the whole suite, static analysis, lint, typecheck, build, and the Playwright specs where the project has them | the orchestrator, through a test-runner subagent when the harness offers one (`esoul-model-routing`), otherwise yourself with only failures printed |
+| **L3 CI** | every push | the same read-only commands as L2, without Playwright, which never runs in Jenkins or another CI | Jenkins |
+| **L4 scheduled** | nightly, weekly or before a release | groups `db-engine` (production engine), `sandbox`, `quarantine` and UAT sweeps | Jenkins schedule or a dedicated session |
 
 A check moves to a later level only when an earlier one cannot see the defect. Workers stop at L1 and report; the orchestrator runs L2 once for the slice or stack. Done when every check of the level has a receipt for the current tree.
 

@@ -14,7 +14,7 @@ guideline carries them. A project that needs another number records it as a deci
 | Link prefetch | internal links prefetch on hover or touch; state-changing links, downloads, signed URLs and the admin are excluded | eSoul default, this skill |
 | Security headers | the list of headers the stack must set | the stack's deployment guideline (`framework/astro/deployment.md`, `framework/lsr/deployment.md`) |
 | AI readiness | checks, levels, exceptions | [ai-readiness.md](ai-readiness.md) and the guideline `public-website.md` |
-| Console errors, broken images, SEO spec | Playwright smoke at 1440 and 390 px in the Jenkins `Checks` stage | the stack's `tools.md` guideline |
+| Console errors, broken images, SEO spec | Playwright smoke at 1440 and 390 px, run locally before the review, never in Jenkins | the stack's `tools.md` guideline |
 
 ## Lighthouse
 
@@ -37,9 +37,9 @@ lighthouse-gate.mjs run --base https://site.cz --urls assets/case-study/urls.txt
 
 ## axe
 
-Preferred: a spec in the project's Playwright e2e that visits every route at 1440 and 390 px, so CI
-keeps the gate (adding `@axe-core/playwright` needs the approval the workflow guideline requires
-for a new dependency):
+Preferred: a spec in the project's Playwright e2e that visits every route at 1440 and 390 px, so the
+project keeps the gate; it runs locally before the review, never in Jenkins or another CI (adding
+`@axe-core/playwright` needs the approval the workflow guideline requires for a new dependency):
 
 ```js
 import AxeBuilder from '@axe-core/playwright';

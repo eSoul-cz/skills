@@ -140,9 +140,8 @@ node <skill>/scripts/gdoc.mjs e2e --report test-results/e2e.json --dry-run  # sh
 Several tests may share one ID. They are aggregated per scenario: all passed = `✅ Prošlo`, any failed or
 timed out = `❌ Selhalo` with a short reason (the first error line) and the date, anything else = `⏭ Přeskočeno`.
 A test that passed on a retry counts as passed. The result lands in the `Automatický test` cell of the
-scenario's first step row and replaces the previous run; nothing else in the table changes. In CI run the
-command after the tests with `UAT_GDOC_URL` and `UAT_GDOC_TOKEN` from the CI secrets and `--repo` pointing at
-the checkout.
+scenario's first step row and replaces the previous run; nothing else in the table changes. Playwright
+runs on your machine, never in CI: run the command there after the tests.
 
 ## Security
 
