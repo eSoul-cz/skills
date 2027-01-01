@@ -446,7 +446,7 @@ func themeHeader(theme resolvedTheme) string {
 const strikeoutHeader = `\newsavebox{\documentationstrikebox}
 \newcommand{\documentationstrike}[1]{\leavevmode\sbox{\documentationstrikebox}{#1}%
   \rlap{\rule[0.55ex]{\wd\documentationstrikebox}{0.4pt}}\usebox{\documentationstrikebox}}
-\newcommand{\documentationstrikespace}{\leavevmode\leaders\vrule height\dimexpr0.55ex+0.4pt\relax
+\newcommand{\documentationstrikespace}[1]{\leavevmode\leaders\vrule height\dimexpr0.55ex+0.4pt\relax
   depth\dimexpr-0.55ex\relax\hskip\fontdimen2\font plus\fontdimen3\font minus\fontdimen4\font\relax}
 `
 
