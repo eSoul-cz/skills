@@ -12,7 +12,7 @@ Applies to eSoul web applications and their frontends. Repository `AGENTS.md` / 
 ## Before coding
 
 1. Find how the project runs locally: `docker-compose*.yml`, `Makefile`, `composer.json` / `package.json` scripts, `README.md`. Use those commands; do not invent new ones.
-2. Find the test, static-analysis and style commands the CI runs (`Jenkinsfile`, `tools.md`) and run the same ones locally.
+2. Find the test, static-analysis and style commands the CI runs (`Jenkinsfile`, `tools.md`) and run the same ones locally. The Playwright specs never run in CI; the orchestrator runs them in L2 (`esoul-testing`).
 3. For a change to existing behaviour, map the blast radius first (`codegraph_explore "what calls <symbol>"` or Grep): routes, jobs, listeners and scheduled commands that reach it.
 
 ## Building

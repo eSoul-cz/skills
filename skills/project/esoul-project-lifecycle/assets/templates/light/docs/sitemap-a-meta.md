@@ -25,7 +25,7 @@ Produkční adresa: {{PRODUCTION_URL}}. Preview: {{STAGING_URL}} (`noindex`, bas
 
 ## Meta title a description
 
-Title nejvýše 60 znaků, description 110–155 znaků. Délky ověřuje SEO kontrola v CI.
+Title nejvýše 60 znaků, description 110–155 znaků. Délky ověřuje SEO spec (Playwright), spouštěný lokálně před review.
 
 | URL | Primární klíčové slovo | Meta title | Meta description | H1 |
 |---|---|---|---|---|

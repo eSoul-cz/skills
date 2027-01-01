@@ -60,7 +60,7 @@ citing evidence for every finding:
 | Guidelines → checks | Every MUST rule of the project's own guideline files has a check, or is listed as manual review |
 | Staleness | Plan status date, „Hotovo.“ markers and phase table reflect reality |
 | Data safety | No real personal data in tests, fixtures, issues or PRs |
-| Checks → CI | The commands in `README.md`, `AGENTS.md`, `CLAUDE.md` and `tools.md` match what the `Jenkinsfile` runs; framework versions named there match `composer.json`/`package.json`; `esoul-guidelines check` runs in CI |
+| Checks → CI | The commands in `README.md`, `AGENTS.md`, `CLAUDE.md` and `tools.md` match what the `Jenkinsfile` runs (Playwright excepted: it runs locally, never in the `Jenkinsfile`); framework versions named there match `composer.json`/`package.json`; `esoul-guidelines check` runs in CI |
 | Agent rules → testing | `AGENTS.md`/`CLAUDE.md` say nothing about tests that contradicts `testing.md` |
 | Suite → testing.md | The suite, its CI stage and its test groups meet the MUST and SHOULD rules of `testing.md`; every deviation is a named exception in the project's guidelines or an ADR |
 | CI cost | Push builds run only the read-only checks of `tools.md`; every deviation in the `Jenkinsfile` (serial runners, extra stages) is justified there |
