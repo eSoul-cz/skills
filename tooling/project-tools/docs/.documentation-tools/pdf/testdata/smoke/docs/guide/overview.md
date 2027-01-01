@@ -2,6 +2,7 @@
 
 This page verifies ordinary Markdown, a shared footnote[^shared], and another
 reference to that same note.[^shared] It also exercises a complex footnote.[^complex]
+A ~~withdrawn wording~~ keeps its strikethrough, which needs the `soul` package.
 
 > [!WARNING]
 > This warning is rendered as a styled, page-breakable box.

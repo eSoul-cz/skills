@@ -4,6 +4,14 @@ Release notes of the documentation tool (`docs/documentation`, the renderer imag
 
 ## Unreleased
 
+## 0.6.11 - 2027-01-01
+
+Configuration schema remains 1.
+
+### Fixed
+
+- A strikethrough (`~~text~~`) in a guide no longer stops the PDF build with "soul.sty not found": the renderer image carries the LaTeX package `soul` (one 24 kB file), and its smoke test renders a strikethrough.
+
 ## 0.6.10 - 2026-12-23
 
 Publishes the fixes of 0.6.9, which was tagged but never released. Configuration schema remains 1.
