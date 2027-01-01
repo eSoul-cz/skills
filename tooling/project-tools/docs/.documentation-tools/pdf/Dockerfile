@@ -52,6 +52,17 @@ ADD --checksum=sha256:cc43cdce6f91c57989af8459341c276655e34224e954fa69c2ad700831
 # extra image into both native runtime architectures.
 FROM --platform=${EISVOGEL_PLATFORM} pandoc/extra:3.6.2@sha256:f0a02ba3e2287fc70a15cca12a32240bccf3d2c0a522da4147edfe3e64b321da AS eisvogel_assets
 
+# Pandoc writes a strikethrough (~~text~~) as \st{}, which needs soul.sty. Debian ships it only in
+# texlive-plain-generic (66 MB installed), so only the one file (24 kB, no dependencies) is taken from it.
+FROM debian:bookworm-slim@sha256:7b140f374b289a7c2befc338f42ebe6441b7ea838a042bbd5acbfca6ec875818 AS soul_assets
+
+RUN apt-get update \
+    && cd /tmp \
+    && apt-get download texlive-plain-generic \
+    && dpkg-deb --extract texlive-plain-generic_*.deb /tmp/plain-generic \
+    && install -D -m 0644 /tmp/plain-generic/usr/share/texlive/texmf-dist/tex/generic/soul/soul.sty /out/tex/generic/soul/soul.sty \
+    && rm -rf /var/lib/apt/lists/* /tmp/plain-generic /tmp/texlive-plain-generic_*.deb
+
 FROM debian:bookworm-slim@sha256:7b140f374b289a7c2befc338f42ebe6441b7ea838a042bbd5acbfca6ec875818 AS runtime_base
 
 RUN apt-get update \
@@ -68,6 +79,9 @@ RUN apt-get update \
         texlive-latex-extra \
         texlive-xetex \
     && rm -rf /var/lib/apt/lists/*
+
+COPY --from=soul_assets /out /usr/local/share/texmf
+RUN mktexlsr /usr/local/share/texmf
 
 COPY --from=pandoc_assets /usr/local/bin/pandoc /usr/local/bin/pandoc
 COPY --from=pandoc_assets /lib/ld-musl-*.so.1 /lib/
