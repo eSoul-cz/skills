@@ -2,7 +2,11 @@
 
 This page verifies ordinary Markdown, a shared footnote[^shared], and another
 reference to that same note.[^shared] It also exercises a complex footnote.[^complex]
-A ~~withdrawn wording~~ keeps its strikethrough, which needs the `soul` package.
+A ~~withdrawn wording~~ keeps its strikethrough. A struck link keeps its target:
+~~see [issue 487](https://example.com/issues/487) here~~. Several links and code in one strikethrough:
+~~vyřazení z kontroly (`animal_control_archives`) a úprava sestav ([#487](https://example.com/issues/487),
+[#1405](https://example.com/issues/1405)): [#2965](https://example.com/issues/2965)~~. Word-final Czech
+letters stay: ~~žluťoučký kůň úpěl ďábelské ódy, exportů, Žiž~~. A struck quote keeps its marks: ~~"old wording"~~.
 
 > [!WARNING]
 > This warning is rendered as a styled, page-breakable box.

@@ -4,6 +4,19 @@ Release notes of the documentation tool (`docs/documentation`, the renderer imag
 
 ## Unreleased
 
+## 0.6.12 - 2027-01-01
+
+Configuration schema remains 1.
+
+### Fixed
+
+- A strikethrough that contains a link no longer stops the PDF build ("Argument of \hyper@n@rmalise has an extra }"): the link keeps its target and its text is struck with the rest.
+- A struck word no longer loses its last letter when that letter lies outside Latin-1, as many Czech letters do (U+017E, U+016F and others).
+
+### Changed
+
+- The renderer draws a strikethrough itself (a rule over each word and each space) instead of using the LaTeX package `soul`. Lines still break between words, but a struck word is no longer hyphenated.
+
 ## 0.6.11 - 2027-01-01
 
 Configuration schema remains 1.

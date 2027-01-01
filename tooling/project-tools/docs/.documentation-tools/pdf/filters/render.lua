@@ -33,6 +33,60 @@ local function has_class(element, expected)
   return false
 end
 
+-- A strikethrough is written with the theme header's \documentationstrike (a box per word) and
+-- \documentationstrikespace (a ruled space), not soul's \st: \st fails on a link ("extra }") and drops a
+-- word's last character beyond Latin-1 under XeTeX. A link keeps its target and gets its text struck.
+-- The space stays inside the (ignored) argument of \documentationstrikespace, so a PDF bookmark built
+-- from a struck heading still has its spaces.
+local strike_open = pandoc.RawInline("latex", "\\documentationstrike{")
+local strike_close = pandoc.RawInline("latex", "}")
+local strike_space_open = pandoc.RawInline("latex", "\\documentationstrikespace{")
+
+local strike_containers = {
+  Cite = true, Emph = true, Link = true, SmallCaps = true, Span = true, Strong = true,
+  Subscript = true, Superscript = true, Underline = true,
+}
+
+-- The LaTeX writer's own quote marks (without csquotes), struck like the words they enclose.
+local strike_quote_marks = {
+  DoubleQuote = { "``", "''" },
+  SingleQuote = { "`", "'" },
+}
+
+local function strike_inlines(inlines)
+  local out = pandoc.Inlines({})
+  for _, inline in ipairs(inlines) do
+    local kind = inline.t
+    if kind == "Space" or kind == "SoftBreak" then
+      out:insert(strike_space_open)
+      out:insert(inline)
+      out:insert(strike_close)
+    elseif kind == "Str" or kind == "Code" or kind == "Math" then
+      out:insert(strike_open)
+      out:insert(inline)
+      out:insert(strike_close)
+    elseif kind == "Quoted" then
+      local marks = strike_quote_marks[inline.quotetype] or strike_quote_marks.DoubleQuote
+      local quoted = pandoc.Inlines({
+        strike_open, pandoc.RawInline("latex", marks[1]), strike_close,
+      })
+      quoted:extend(strike_inlines(inline.content))
+      quoted:extend({ strike_open, pandoc.RawInline("latex", marks[2]), strike_close })
+      out:extend(quoted)
+    elseif strike_containers[kind] then
+      inline.content = strike_inlines(inline.content)
+      out:insert(inline)
+    else
+      out:insert(inline)
+    end
+  end
+  return out
+end
+
+function Strikeout(element)
+  return strike_inlines(element.content)
+end
+
 function Math(element)
   if element.text:find("^^", 1, true) then
     error("Unsafe TeX math control sequence")
