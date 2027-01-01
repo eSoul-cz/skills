@@ -96,11 +96,12 @@ case "${normalized}" in
     *) echo "ERROR: Unicode text in inline code or a code block is missing or reordered." >&2; exit 1 ;;
 esac
 case "${normalized}" in
-    *"A withdrawn wording keeps its strikethrough"*"see issue 487 here"*"vyřazení z kontroly (animal_control_archives) a úprava sestav (#487, #1405): #2965"*"žluťoučký kůň úpěl ďábelské ódy, exportů, Žiž."*) ;;
+    *"A withdrawn wording keeps its strikethrough"*"see issue 487 here"*"vyřazení z kontroly (animal_control_archives) a úprava sestav (#487, #1405): #2965"*"žluťoučký kůň úpěl ďábelské ódy, exportů, Žiž."*"A struck quote keeps its marks: “old wording”."*) ;;
     *) echo "ERROR: struck text (plain, with links, with code or with Czech letters) is missing or incomplete." >&2; exit 1 ;;
 esac
+struck_urls=$(pdfinfo -url "${pdf}" | awk 'NR > 1 { print $NF }')
 for struck_url in https://example.com/issues/487 https://example.com/issues/1405 https://example.com/issues/2965; do
-    if ! pdfinfo -url "${pdf}" | grep -q "${struck_url}"; then
+    if ! printf "%s\n" "${struck_urls}" | grep -qxF "${struck_url}"; then
         echo "ERROR: the struck link to ${struck_url} lost its target." >&2
         exit 1
     fi

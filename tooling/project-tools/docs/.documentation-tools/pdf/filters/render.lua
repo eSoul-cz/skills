@@ -43,8 +43,14 @@ local strike_close = pandoc.RawInline("latex", "}")
 local strike_space_open = pandoc.RawInline("latex", "\\documentationstrikespace{")
 
 local strike_containers = {
-  Emph = true, Link = true, Quoted = true, SmallCaps = true, Span = true, Strong = true,
+  Cite = true, Emph = true, Link = true, SmallCaps = true, Span = true, Strong = true,
   Subscript = true, Superscript = true, Underline = true,
+}
+
+-- The LaTeX writer's own quote marks (without csquotes), struck like the words they enclose.
+local strike_quote_marks = {
+  DoubleQuote = { "``", "''" },
+  SingleQuote = { "`", "'" },
 }
 
 local function strike_inlines(inlines)
@@ -59,6 +65,14 @@ local function strike_inlines(inlines)
       out:insert(strike_open)
       out:insert(inline)
       out:insert(strike_close)
+    elseif kind == "Quoted" then
+      local marks = strike_quote_marks[inline.quotetype] or strike_quote_marks.DoubleQuote
+      local quoted = pandoc.Inlines({
+        strike_open, pandoc.RawInline("latex", marks[1]), strike_close,
+      })
+      quoted:extend(strike_inlines(inline.content))
+      quoted:extend({ strike_open, pandoc.RawInline("latex", marks[2]), strike_close })
+      out:extend(quoted)
     elseif strike_containers[kind] then
       inline.content = strike_inlines(inline.content)
       out:insert(inline)
