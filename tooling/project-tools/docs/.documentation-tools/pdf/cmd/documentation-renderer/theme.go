@@ -435,8 +435,20 @@ func themeHeader(theme resolvedTheme) string {
 	output.WriteString("  \\addtokomafont{disposition}{\\documentationheadingfont\\color{documentationheading}}\n")
 	output.WriteString("\\fi\n")
 	output.WriteString("\\AtBeginDocument{\\color{documentationtext}}\n")
+	output.WriteString(strikeoutHeader)
 	return output.String()
 }
+
+// strikeoutHeader defines the strikethrough that render.lua writes instead of soul's \st, which cannot
+// take a link and drops a word's last character beyond Latin-1 (ž, ů) under XeTeX. A word or an inline
+// element is a box with a rule across it; a space is a ruled, stretchable leader, so lines still break
+// between words (not inside a struck word).
+const strikeoutHeader = `\newsavebox{\documentationstrikebox}
+\newcommand{\documentationstrike}[1]{\leavevmode\sbox{\documentationstrikebox}{#1}%
+  \rlap{\rule[0.55ex]{\wd\documentationstrikebox}{0.4pt}}\usebox{\documentationstrikebox}}
+\newcommand{\documentationstrikespace}{\leavevmode\leaders\vrule height\dimexpr0.55ex+0.4pt\relax
+  depth\dimexpr-0.55ex\relax\hskip\fontdimen2\font plus\fontdimen3\font minus\fontdimen4\font\relax}
+`
 
 func writeThemeColor(output *strings.Builder, name string, color themeColor) {
 	if color.hex {

@@ -96,9 +96,15 @@ case "${normalized}" in
     *) echo "ERROR: Unicode text in inline code or a code block is missing or reordered." >&2; exit 1 ;;
 esac
 case "${normalized}" in
-    *"A withdrawn wording keeps its strikethrough"*) ;;
-    *) echo "ERROR: the strikethrough text (soul.sty) is missing." >&2; exit 1 ;;
+    *"A withdrawn wording keeps its strikethrough"*"see issue 487 here"*"vyřazení z kontroly (animal_control_archives) a úprava sestav (#487, #1405): #2965"*"žluťoučký kůň úpěl ďábelské ódy, exportů, Žiž."*) ;;
+    *) echo "ERROR: struck text (plain, with links, with code or with Czech letters) is missing or incomplete." >&2; exit 1 ;;
 esac
+for struck_url in https://example.com/issues/487 https://example.com/issues/1405 https://example.com/issues/2965; do
+    if ! pdfinfo -url "${pdf}" | grep -q "${struck_url}"; then
+        echo "ERROR: the struck link to ${struck_url} lost its target." >&2
+        exit 1
+    fi
+done
 extracted_text=$(cat "${extracted}")
 expected_footnote_paragraphs='A multiline footnote keeps emphasis, inline code, a reference link, and Czech text: příliš žluťoučký kůň.
 A second paragraph verifies that longer notes retain their structure.'
